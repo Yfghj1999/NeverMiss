@@ -151,7 +151,11 @@ onMounted(loadFavorites)
 
     <div v-if="favorites.length" class="favorites-controls">
       <form class="search-bar" @submit.prevent="search">
-        <input v-model="query" placeholder="Titre d'un film ou d'une série" />
+        <input
+          v-model="query"
+          placeholder="Titre d'un film ou d'une série"
+          @input="search"
+        />
         <button type="submit" :disabled="loading">
           {{ loading ? 'Recherche…' : 'Rechercher' }}
         </button>
