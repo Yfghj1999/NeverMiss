@@ -243,12 +243,21 @@ onMounted(loadFavorites)
 
 .sort-control select {
   height: calc(2.7em + 2px);
-  padding: 0.6em 3em 0.6em 0.8em;
+  padding: 0.6em 2.5em 0.6em 0.8em;
   border: 1px solid var(--bg);
   background: var(--surface);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+    linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.05em) 50%,
+    calc(100% - 0.8em) 50%;
+  background-size: 0.25em 0.25em;
+  background-repeat: no-repeat;
   color: var(--text);
   font: inherit;
   cursor: pointer;
+  appearance: none;
 }
 
 .sort-control select option {
