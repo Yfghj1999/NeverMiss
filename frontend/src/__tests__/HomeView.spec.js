@@ -1,12 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { createPinia, setActivePinia } from 'pinia'
 import HomeView from '../views/HomeView.vue'
 
 describe('HomeView', () => {
   let router
+  let pinia
 
   beforeEach(async () => {
+    pinia = createPinia()
+    setActivePinia(pinia)
+    localStorage.clear()      // part d'un état "non connecté"
     router = createRouter({
       history: createMemoryHistory(),
       routes: [
@@ -20,7 +25,7 @@ describe('HomeView', () => {
   })
 
   it('affiche la présentation de SeenFlix', () => {
-    const wrapper = mount(HomeView, { global: { plugins: [router] } })
+    const wrapper = mount(HomeView, { global: { plugins: [pinia, router] } })
 
     expect(wrapper.find('h1').text()).toBe('SeenFlix')
     expect(wrapper.find('p').text()).toBe(
@@ -32,7 +37,7 @@ describe('HomeView', () => {
     ['Connexion', '/auth'],
     ['Rechercher', '/search'],
   ])('le lien "%s" navigue vers %s', async (linkText, expectedPath) => {
-    const wrapper = mount(HomeView, { global: { plugins: [router] } })
+    const wrapper = mount(HomeView, { global: { plugins: [pinia, router] } })
 
     await wrapper.get(`a[href="${expectedPath}"]`).trigger('click')
     await flushPromises()

@@ -1,9 +1,13 @@
-import { beforeEach, describe, expect, it } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAuthStore } from '../stores/auth'
 import App from '../App.vue'
 import router from '../router'
+
+// Démonte l'app après chaque test : sinon le router partagé garde
+// le contexte du premier test (et lit le mauvais store d'auth)
+enableAutoUnmount(afterEach)
 
 describe('App', () => {
   let pinia
