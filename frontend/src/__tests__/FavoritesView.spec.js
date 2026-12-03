@@ -36,6 +36,10 @@ function jsonResponse(body, status = 200) {
   }
 }
 
+function favoriteCard(wrapper, title) {
+  return wrapper.findAll('li').find((card) => card.find('h3').text() === title)
+}
+
 const favoriteResults = [
   {
     id: 1,
@@ -75,8 +79,10 @@ describe('FavoritesView', () => {
       headers: { Authorization: 'Bearer access-token' },
     })
     expect(wrapper.findAll('li')).toHaveLength(2)
-    expect(wrapper.text()).toContain('Fight Club')
-    expect(wrapper.text()).toContain('Breaking Bad')
+    expect(wrapper.findAll('li').map((card) => card.find('h3').text())).toEqual([
+      'Breaking Bad',
+      'Fight Club',
+    ])
     expect(wrapper.text()).toContain('Série')
   })
 
@@ -105,7 +111,8 @@ describe('FavoritesView', () => {
     await wrapper.vm.$nextTick()
     await flushPromises()
 
-    const [fightClub, breakingBad] = wrapper.findAll('li')
+    const fightClub = favoriteCard(wrapper, 'Fight Club')
+    const breakingBad = favoriteCard(wrapper, 'Breaking Bad')
     // note : 5 étoiles allumées sur 5, annoncée aux lecteurs d'écran
     expect(fightClub.findAll('.stars .on')).toHaveLength(5)
     expect(fightClub.get('.stars').attributes('aria-label')).toBe('Note : 5 sur 5')
@@ -113,6 +120,47 @@ describe('FavoritesView', () => {
     // note 0 et commentaire vide : étoiles éteintes, pas de bloc commentaire
     expect(breakingBad.findAll('.stars .on')).toHaveLength(0)
     expect(breakingBad.find('.comment').exists()).toBe(false)
+  })
+
+  it('filtre les favoris à chaque caractère sans appeler à nouveau l’API', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(favoriteResults))
+    const { wrapper } = await mountFavoritesView(fetchMock)
+
+    await flushPromises()
+    const input = wrapper.get('.search-bar input')
+
+    await input.setValue('f')
+    expect(wrapper.findAll('li').map((card) => card.find('h3').text())).toEqual(['Fight Club'])
+
+    await input.setValue('fi')
+    expect(wrapper.findAll('li').map((card) => card.find('h3').text())).toEqual(['Fight Club'])
+
+    await input.setValue('xyz')
+    expect(wrapper.findAll('li')).toHaveLength(0)
+    expect(wrapper.text()).toContain('Aucun résultat')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('trie les favoris par note et par titre avec le tri alphabétique par défaut', async () => {
+    const { wrapper } = await mountFavoritesView(
+      vi.fn().mockResolvedValue(jsonResponse(favoriteResults)),
+    )
+
+    await flushPromises()
+    const getTitles = () => wrapper.findAll('li').map((card) => card.find('h3').text())
+    const sort = wrapper.get('.sort-control select')
+
+    expect(sort.element.value).toBe('title-asc')
+    expect(getTitles()).toEqual(['Breaking Bad', 'Fight Club'])
+
+    await sort.setValue('rating-asc')
+    expect(getTitles()).toEqual(['Breaking Bad', 'Fight Club'])
+
+    await sort.setValue('rating-desc')
+    expect(getTitles()).toEqual(['Fight Club', 'Breaking Bad'])
+
+    await sort.setValue('title-desc')
+    expect(getTitles()).toEqual(['Fight Club', 'Breaking Bad'])
   })
 
   it('affiche le nombre de favoris', async () => {
@@ -141,7 +189,7 @@ describe('FavoritesView', () => {
     const { wrapper } = await mountFavoritesView(fetchMock)
 
     await flushPromises()
-    const removeButton = wrapper.findAll('.remove-button')[0]
+    const removeButton = favoriteCard(wrapper, 'Fight Club').get('.remove-button')
     await removeButton.trigger('click')
 
     expect(removeButton.text()).toBe('Confirmer ?')
@@ -172,7 +220,7 @@ describe('FavoritesView', () => {
     const { wrapper } = await mountFavoritesView(fetchMock)
 
     await flushPromises()
-    const removeButton = wrapper.findAll('.remove-button')[0]
+    const removeButton = favoriteCard(wrapper, 'Fight Club').get('.remove-button')
     await removeButton.trigger('click') // "Confirmer ?"
     await removeButton.trigger('click') // suppression
     await flushPromises()
@@ -195,7 +243,7 @@ describe('FavoritesView', () => {
     const { wrapper } = await mountFavoritesView(fetchMock)
 
     await flushPromises()
-    await wrapper.findAll('li')[0].get('button').trigger('click') // "Modifier"
+    await favoriteCard(wrapper, 'Fight Club').get('button').trigger('click') // "Modifier"
 
     // pré-remplissage avec la note et le commentaire actuels
     expect(wrapper.findAll('dialog .star.active')).toHaveLength(5)
@@ -215,8 +263,9 @@ describe('FavoritesView', () => {
     })
     // la carte affiche la version renvoyée par le serveur
     expect(wrapper.find('dialog').exists()).toBe(false)
-    expect(wrapper.findAll('li')[0].findAll('.stars .on')).toHaveLength(3)
-    expect(wrapper.findAll('li')[0].get('.comment').text()).toBe('« Revu, un peu moins bien »')
+    const updatedCard = favoriteCard(wrapper, 'Fight Club')
+    expect(updatedCard.findAll('.stars .on')).toHaveLength(3)
+    expect(updatedCard.get('.comment').text()).toBe('« Revu, un peu moins bien »')
   })
 
   it('redirige vers la connexion si le chargement constate une session expirée', async () => {
