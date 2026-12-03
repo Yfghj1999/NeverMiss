@@ -243,7 +243,7 @@ onMounted(loadFavorites)
 
 .sort-control select {
   height: calc(2.7em + 2px);
-  padding: 0.6em 2.2em 0.6em 0.8em;
+  padding: 0.6em 3em 0.6em 0.8em;
   border: 1px solid var(--bg);
   background: var(--surface);
   color: var(--text);
