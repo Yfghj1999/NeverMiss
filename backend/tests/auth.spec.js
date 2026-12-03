@@ -155,4 +155,61 @@ describe('Routes d’authentification', () => {
     expect(response.status).toBe(401)
     expect(response.body.error).toBe(error)
   })
+
+  it('révoque le refresh token à la déconnexion', async () => {
+    const userId = await createUser('alice@example.org', 'MotDePasse123!')
+    const loginResponse = await request(app)
+      .post('/auth/login')
+      .send({ email: 'alice@example.org', password: 'MotDePasse123!' })
+    const { refreshToken } = loginResponse.body
+
+    const logoutResponse = await request(app).post('/auth/logout').send({ refreshToken })
+
+    expect(logoutResponse.status).toBe(204)
+    expect(logoutResponse.body).toEqual({})
+    await expect(getRefreshToken(userId)).resolves.toBeNull()
+
+    // le refresh token révoqué ne permet plus d'obtenir de nouveaux tokens
+    const refreshResponse = await request(app).post('/auth/refresh').send({ refreshToken })
+    expect(refreshResponse.status).toBe(401)
+    expect(refreshResponse.body.error).toBe('refresh token révoqué ou déjà utilisé')
+
+    // idempotent : une deuxième déconnexion avec le même token ne renvoie pas d'erreur
+    const secondLogoutResponse = await request(app).post('/auth/logout').send({ refreshToken })
+    expect(secondLogoutResponse.status).toBe(204)
+  })
+
+  it('ne révoque pas la session courante avec un ancien refresh token', async () => {
+    const userId = await createUser('alice@example.org', 'MotDePasse123!')
+    const loginResponse = await request(app)
+      .post('/auth/login')
+      .send({ email: 'alice@example.org', password: 'MotDePasse123!' })
+    const oldRefreshToken = loginResponse.body.refreshToken
+    const refreshResponse = await request(app)
+      .post('/auth/refresh')
+      .send({ refreshToken: oldRefreshToken })
+
+    const logoutResponse = await request(app)
+      .post('/auth/logout')
+      .send({ refreshToken: oldRefreshToken })
+
+    expect(logoutResponse.status).toBe(204)
+    await expect(getRefreshToken(userId)).resolves.toBe(refreshResponse.body.refreshToken)
+  })
+
+  it('refuse une déconnexion sans refresh token', async () => {
+    const response = await request(app).post('/auth/logout').send({})
+
+    expect(response.status).toBe(400)
+    expect(response.body.error).toMatch(/^refreshToken : .+$/)
+  })
+
+  it('refuse une déconnexion avec un refresh token invalide', async () => {
+    const response = await request(app)
+      .post('/auth/logout')
+      .send({ refreshToken: 'invalid-token' })
+
+    expect(response.status).toBe(401)
+    expect(response.body.error).toBe('refresh token invalide ou expiré')
+  })
 })

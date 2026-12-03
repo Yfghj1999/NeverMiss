@@ -82,9 +82,10 @@ export const useAuthStore = defineStore('auth', () => {
     return refreshPromise
   }
 
-  // fetch qui ajoute le token, et qui sur un 401 renouvelle les tokens puis rejoue
-  // la requête UNE fois. Si le renouvellement échoue : déconnexion, et le 401 est
-  // renvoyé à l'appelant (qui redirige vers la page de connexion).
+  /* fetch qui ajoute le token, et qui sur un 401 renouvelle les tokens puis rejoue
+  * la requête UNE fois. Si le renouvellement échoue : déconnexion, et le 401 est
+  * renvoyé à l'appelant (qui redirige vers la page de connexion).
+  */
   async function authFetch(url, options = {}) {
     const send = () =>
       fetch(url, {
@@ -103,7 +104,28 @@ export const useAuthStore = defineStore('auth', () => {
     return send()   // nouvel essai, avec le nouvel access token
   }
   
-  return { accessToken, refreshToken, isLoggedIn, login, register, logout, authFetch }
+  // Déconnexion volontaire (bouton) : révoque le refresh token côté serveur et vide
+  // la session locale. logout() reste la purge locale seule, pour les sessions déjà
+  // mortes côté serveur (401, refresh raté).
+  async function signOut() {
+    // refresh en cours : on l'attend, sinon on enverrait l'ancien token (rien de révoqué)
+    // et le refresh remettrait des tokens après la déconnexion
+    if (refreshPromise) await refreshPromise
+    const token = refreshToken.value
+    logout()   // d'abord en local : déconnecté même si le serveur ne répond pas
+    if (!token) return
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: token }),
+      })
+    } catch {
+      // serveur injoignable : la session locale est déjà vidée
+    }
+  }
+  
+  return { accessToken, refreshToken, isLoggedIn, login, register, logout, signOut, authFetch }
 })
 
 // le back renvoie { error: "..." } aujourd'hui, le sujet suggère { error: { message } }

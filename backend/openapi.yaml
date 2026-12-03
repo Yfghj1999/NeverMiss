@@ -9,7 +9,7 @@ info:
 
     **Authentification** : `POST /auth/login` renvoie un `accessToken` (15 min) et un
     `refreshToken` (7 jours). Les routes `/me/...` attendent l'en-tête
-    `Authorization: Bearer <accessToken>`.
+    `Authorization: Bearer <accessToken>`. `POST /auth/logout` révoque le refresh token.
 
     **Erreurs** : toutes les erreurs ont la forme `{ "error": "message" }`.
 
@@ -21,7 +21,7 @@ servers:
 
 tags:
   - name: Auth
-    description: Inscription, connexion et renouvellement des tokens
+    description: Inscription, connexion, renouvellement des tokens et déconnexion
   - name: Recherche
     description: Recherche de films et séries (proxy TMDB avec cache de 10 min)
   - name: Favoris
@@ -167,6 +167,56 @@ paths:
                   summary: déjà utilisé (rotation)
                   value:
                     error: refresh token révoqué ou déjà utilisé
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Se déconnecter
+      description: |
+        Révoque le refresh token : il ne pourra plus servir à `POST /auth/refresh`.
+        Pas besoin d'access token, la déconnexion reste donc possible après ses 15 min.
+
+        Seul le refresh token **courant** de l'utilisateur est révoqué. Un ancien token
+        (déjà renouvelé, ou remplacé par une connexion sur un autre appareil) ne change
+        rien en base : la session active n'est pas fermée. La réponse est 204 dans les
+        deux cas, ce qui rend la route idempotente.
+
+        L'access token, lui, reste valable jusqu'à son expiration (15 min au plus) :
+        le client doit le supprimer de son côté.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+                  example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+      responses:
+        '204':
+          description: Refresh token révoqué, ou déjà inutilisable (aucun contenu)
+        '400':
+          description: Refresh token absent ou vide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: 'refreshToken : Entrée invalide : chaîne de caractères attendu, indéfini reçu'
+        '401':
+          description: Refresh token invalide (signature) ou expiré
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: refresh token invalide ou expiré
         '500':
           $ref: '#/components/responses/ServerError'
 

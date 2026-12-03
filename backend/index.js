@@ -125,6 +125,31 @@ authRouter.post('/refresh', async (req, res) => {
     }
 });
 
+authRouter.post('/logout', validate({ body: refreshSchema }), async (req, res) => {
+    const {refreshToken} = req.body;
+
+    // sans signature valide, on ne fait pas confiance au userId du token
+    let payload;
+    try {
+        payload = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
+    } catch {
+        return res.status(401).json({error: 'refresh token invalide ou expiré'});
+    }
+
+    try {
+        // on ne révoque que le token COURANT 
+        const storedToken = await getRefreshToken(payload.userId);
+        if (storedToken === refreshToken) {
+            await saveRefreshToken(payload.userId, null);
+        }
+        // 204 dans tous les cas : ce refresh token n'est plus utilisable (idempotent)
+        res.status(204).end();
+    } catch (err) {
+        console.error(err);
+        return res.status(500).json({error: 'erreur serveur lors de la déconnexion'});
+    }
+});
+
 mediaRouter.get('/search', validate({ query: searchSchema }), async (req, res) => {
     const start = performance.now();
     try {
