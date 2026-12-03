@@ -8,11 +8,54 @@ describe('Recherche de médias', () => {
     vi.unstubAllGlobals()
   })
 
+  // Le middleware validate renvoie « <champ> : <message> » ; les messages par défaut de Zod
+  // dépendent de sa version, on ne vérifie donc que le champ, sauf pour les messages personnalisés.
+
   it('refuse une recherche sans mot-clé', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
     const response = await request(app).get('/media/search')
 
     expect(response.status).toBe(400)
-    expect(response.body.error).toBe('Paramètre q requis')
+    expect(response.body.error).toMatch(/^q : /)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('refuse un mot-clé composé uniquement d’espaces', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    const response = await request(app).get('/media/search?q=%20%20%20')
+
+    expect(response.status).toBe(400)
+    expect(response.body.error).toBe('q : paramètre q requis')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('refuse un mot-clé de plus de 100 caractères', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    const response = await request(app).get(`/media/search?q=${'a'.repeat(101)}`)
+
+    expect(response.status).toBe(400)
+    expect(response.body.error).toMatch(/^q : /)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('retire les espaces autour du mot-clé avant d’interroger TMDB', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ results: [] }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const response = await request(app).get('/media/search?q=%20%20trim-unique%20%20')
+
+    expect(response.status).toBe(200)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls[0][0]).toContain('query=trim-unique&')
   })
 
   it('renvoie les films et séries au format de l’application', async () => {

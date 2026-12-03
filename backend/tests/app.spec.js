@@ -6,8 +6,9 @@ describe('API SeenFlix', () => {
   it('expose la route de recherche de médias', async () => {
     const response = await request(app).get('/media/search')
 
+    // la route existe : sans paramètre q, la validation Zod la refuse
     expect(response.status).toBe(400)
-    expect(response.body.error).toBe('Paramètre q requis')
+    expect(response.body.error).toMatch(/^q : /)
   })
 
   it('expose les routes des favoris protégées', async () => {

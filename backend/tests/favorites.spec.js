@@ -92,19 +92,40 @@ describe('Routes des favoris', () => {
     expect(response.body.poster).toBe('https://example.org/fight-club.jpg')
   })
 
+  // Le middleware validate renvoie « <champ> : <message> » : on vérifie que le bon champ est refusé.
   it.each([
-    [{ type: 'movie', title: 'Fight Club' }],
-    [{ tmdbId: 550, type: 'unknown', title: 'Fight Club' }],
-    [{ tmdbId: 550, type: 'movie', title: ' ' }],
-    [{ tmdbId: 550, type: 'movie', title: 'Fight Club', rating: 6 }],
-    [{ tmdbId: 550, type: 'movie', title: 'Fight Club', comment: 123 }],
-    [{ tmdbId: 550, type: 'movie', title: 'Fight Club', poster: 123 }],
-  ])('refuse un favori invalide : %o', async (favorite) => {
+    [{ type: 'movie', title: 'Fight Club' }, 'tmdbId'],
+    [{ tmdbId: 550, type: 'unknown', title: 'Fight Club' }, 'type'],
+    [{ tmdbId: 550, type: 'movie', title: ' ' }, 'title'],
+    [{ tmdbId: 550, type: 'movie', title: 'Fight Club', rating: 6 }, 'rating'],
+    [{ tmdbId: 550, type: 'movie', title: 'Fight Club', comment: 123 }, 'comment'],
+    [{ tmdbId: 550, type: 'movie', title: 'Fight Club', poster: 123 }, 'poster'],
+  ])('refuse un favori invalide : %o (champ %s)', async (favorite, field) => {
     const response = await request(createFavoritesApp(userId))
       .post('/me/favorites')
       .send(favorite)
 
     expect(response.status).toBe(400)
+    expect(response.body.error).toMatch(new RegExp(`^${field} : `))
+    await expect(testDatabase.favorite.count()).resolves.toBe(0)
+  })
+
+  it('renvoie le message personnalisé pour un titre vide', async () => {
+    const response = await request(createFavoritesApp(userId))
+      .post('/me/favorites')
+      .send({ tmdbId: 550, type: 'movie', title: '   ' })
+
+    expect(response.status).toBe(400)
+    expect(response.body.error).toBe('title : title requis')
+  })
+
+  it('applique les valeurs par défaut de Zod pour les champs facultatifs', async () => {
+    const response = await request(createFavoritesApp(userId))
+      .post('/me/favorites')
+      .send({ tmdbId: 550, type: 'movie', title: 'Fight Club' })
+
+    expect(response.status).toBe(201)
+    expect(response.body).toMatchObject({ rating: 0, comment: '', poster: null })
   })
 
   it('signale un conflit si le favori existe déjà', async () => {
@@ -170,12 +191,30 @@ describe('Routes des favoris', () => {
     expect(response.status).toBe(404)
   })
 
+  it.each(['abc', '0', '-3'])('refuse la suppression avec l’identifiant invalide « %s »', async (id) => {
+    const response = await request(createFavoritesApp(userId)).delete(`/me/favorites/${id}`)
+
+    expect(response.status).toBe(400)
+    expect(response.body.error).toMatch(/^id : /)
+  })
+
   it('refuse un commentaire de plus de 280 caractères à l’ajout', async () => {
     const response = await request(createFavoritesApp(userId))
       .post('/me/favorites')
       .send({ tmdbId: 550, type: 'movie', title: 'Fight Club', comment: 'a'.repeat(281) })
 
     expect(response.status).toBe(400)
+    expect(response.body.error).toMatch(/^comment : /)
+    await expect(testDatabase.favorite.count()).resolves.toBe(0)
+  })
+
+  it('accepte un commentaire de 280 caractères exactement à l’ajout', async () => {
+    const response = await request(createFavoritesApp(userId))
+      .post('/me/favorites')
+      .send({ tmdbId: 550, type: 'movie', title: 'Fight Club', comment: 'a'.repeat(280) })
+
+    expect(response.status).toBe(201)
+    expect(response.body.comment).toHaveLength(280)
   })
 
   // ---------- PATCH /me/favorites/:id ----------

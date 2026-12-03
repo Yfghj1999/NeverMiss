@@ -5,6 +5,7 @@ import meRouter from './favorite.js';
 import jwt from 'jsonwebtoken';
 import crypto from 'node:crypto';
 import { createUser, login, saveRefreshToken, getRefreshToken } from './database/database.js';
+import { validate, registerSchema, loginSchema, refreshSchema, searchSchema } from './validation.js';
 import path from 'node:path';
 
 // config des variables d'environnement
@@ -60,19 +61,15 @@ async function generateTokens(userId) {
     return {accessToken, refreshToken};
 }
 
-authRouter.post('/register', async (req, res) => {
-    const {email, password} = req.body ?? {};
-    if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
-        return res.status(400).json({error: "un email et un mot de passe sont requis"});
-    }
+authRouter.post('/register', validate({body: registerSchema}), async (req, res) => {
+    const {email, password} = req.body;
 
-    const cleanEmail = email.trim().toLowerCase();
     try {
-        const createUserReturn = await createUser(cleanEmail, password);
+        const createUserReturn = await createUser(email, password);
         if (!createUserReturn) {
             return res.status(409).json({error: "email déjà utilisé"});
         }
-        const user = cleanEmail.split("@")[0];
+        const user = email.split("@")[0];
         res.status(201).json({message: `bienvenue sur notre site ${user}`});
     } catch (err) {
         console.error(err);
@@ -80,15 +77,12 @@ authRouter.post('/register', async (req, res) => {
     }   
 });
 
-authRouter.post('/login', async (req, res) => {
-    const {email, password} = req.body ?? {};
-    if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
-        return res.status(400).json({error: "un email et un mot de passe sont requis"});
-    }
+authRouter.post('/login', validate({ body: loginSchema }), async (req, res) => {
+    const {email, password} = req.body;
     
-    const cleanEmail = email.trim().toLowerCase();
+    // const cleanEmail = email.trim().toLowerCase();
     try {
-        const {success, msg, userId} = await login(cleanEmail, password);
+        const {success, msg, userId} = await login(email, password);
         if (!success) {
             return res.status(401).json({error: msg});
         }
@@ -101,11 +95,12 @@ authRouter.post('/login', async (req, res) => {
 });
 
 authRouter.post('/refresh', async (req, res) => {
-    // le refresh token est attendu dans le body
-    const {refreshToken} = req.body ?? {};
-    if (typeof refreshToken !== 'string' || !refreshToken) {
+    // le refresh token est attendu dans le body 
+    const parsed = refreshSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
         return res.status(401).json({error: 'refresh token manquant'});
     }
+    const {refreshToken} = parsed.data;
 
     // vérifie la signature et l'expiration
     let payload;
@@ -130,20 +125,17 @@ authRouter.post('/refresh', async (req, res) => {
     }
 });
 
-mediaRouter.get('/search', async (req, res) => {
+mediaRouter.get('/search', validate({ query: searchSchema }), async (req, res) => {
     const start = performance.now();
     try {
         const {q} = req.query;
-        if (typeof q !== 'string' || !q.trim()) {
-            return res.status(400).json({ error: 'Paramètre q requis'});
-        }
-        const key = q.trim().toLowerCase();
+        const key = q.toLowerCase();
         const hit = cache.get(key);
         if (hit && (Date.now() - hit.time) < TTL) {
             console.log(`Temps de réponse avec cache : ${performance.now() - start} ms`);
             return res.json(hit.data);
         }
-        const params = new URLSearchParams({ query: q.trim(), language: 'fr-FR' });
+        const params = new URLSearchParams({ query: q, language: 'fr-FR' });
         const TMDBres = await fetch(`https://api.themoviedb.org/3/search/multi?${params}`, {
             headers: {Authorization: `Bearer ${process.env.API_READ_ACCESS_TOKEN}`}
         });
@@ -167,8 +159,8 @@ mediaRouter.get('/search', async (req, res) => {
 const IMG_BASE = 'https://image.tmdb.org/t/p/w500';
 const toMedia = (m) => ({
     id: m.id,
-    type: m.media_type,                              // 'movie' | 'tv'
-    title: m.title ?? m.name,                        // film → title, série → name
+    type: m.media_type,                              
+    title: m.title ?? m.name,                      
     overview: m.overview,
     releaseDate: m.release_date ?? m.first_air_date,
     rating: m.vote_average,

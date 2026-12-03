@@ -23,27 +23,43 @@ describe('Routes d’authentification', () => {
     await testDatabase.$disconnect()
   })
 
+  // Le middleware validate renvoie « <champ> : <message> » pour chaque erreur Zod, séparées par « , ».
+  // Les messages par défaut de Zod dépendent de sa version : on ne vérifie que le champ en cause.
+  // Les messages personnalisés des schémas (validation.js) sont vérifiés mot pour mot.
+
   it('refuse une inscription sans adresse e-mail ni mot de passe', async () => {
     const response = await request(app).post('/auth/register').send({})
 
     expect(response.status).toBe(400)
-    expect(response.body.error).toBe('un email et un mot de passe sont requis')
+    expect(response.body.error).toMatch(/^email : .+, password : .+$/)
   })
 
-  it('refuse une inscription avec une adresse e-mail vide', async () => {
+  it.each(['   ', 'pas-un-email'])('refuse une inscription avec l’adresse e-mail « %s »', async (email) => {
     const response = await request(app)
       .post('/auth/register')
-      .send({ email: '   ', password: 'MotDePasse123!' })
+      .send({ email, password: 'MotDePasse123!' })
 
     expect(response.status).toBe(400)
-    expect(response.body.error).toBe('un email et un mot de passe sont requis')
+    expect(response.body.error).toBe('email : email invalide')
+  })
+
+  it('refuse une inscription avec un mot de passe de moins de 8 caractères', async () => {
+    const response = await request(app)
+      .post('/auth/register')
+      .send({ email: 'alice@example.org', password: 'court' })
+
+    expect(response.status).toBe(400)
+    expect(response.body.error).toBe('password : le mot de passe doit faire au moins 8 caractères')
+    await expect(
+      testDatabase.user.findUnique({ where: { email: 'alice@example.org' } }),
+    ).resolves.toBeNull()
   })
 
   it('refuse une connexion sans adresse e-mail ni mot de passe', async () => {
     const response = await request(app).post('/auth/login').send({})
 
     expect(response.status).toBe(400)
-    expect(response.body.error).toBe('un email et un mot de passe sont requis')
+    expect(response.body.error).toMatch(/^email : .+, password : .+$/)
   })
 
   it('refuse une connexion avec un mot de passe vide', async () => {
@@ -52,7 +68,7 @@ describe('Routes d’authentification', () => {
       .send({ email: 'alice@example.org', password: '' })
 
     expect(response.status).toBe(400)
-    expect(response.body.error).toBe('un email et un mot de passe sont requis')
+    expect(response.body.error).toBe('password : mot de passe requis')
   })
 
   it('normalise l’adresse e-mail lors de l’inscription', async () => {
