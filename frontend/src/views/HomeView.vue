@@ -1,3 +1,8 @@
+<script setup>
+import { useAuthStore } from '@/stores/auth'
+
+const auth = useAuthStore()
+</script>
 <template>
   <section class="hero">
     <h1>SeenFlix</h1>
@@ -5,7 +10,7 @@
     <div class="cta">
       <!-- des liens (on change de page) qui ont l'apparence de boutons -->
       <RouterLink to="/search" class="cta-primary">Rechercher</RouterLink>
-      <RouterLink to="/auth" class="cta-secondary">Connexion</RouterLink>
+      <RouterLink v-if="!auth.isLoggedIn" to="/auth" class="cta-secondary">Connexion</RouterLink>
     </div>
   </section>
 </template>
