@@ -7,15 +7,38 @@ import FavoriteModal from '@/components/FavoriteModal.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
+const query = ref('')
+const appliedQuery = ref('')
+const sortOrder = ref('title-asc')
 const favorites = ref([])
 const error = ref('')
 const loading = ref(true)
+
+const titleCollator = new Intl.Collator('fr', { sensitivity: 'base' })
+
+const filteredFavorites = computed(() => {
+  const q = appliedQuery.value.toLowerCase()
+  const matches = q
+    ? favorites.value.filter((fav) => fav.title.toLowerCase().includes(q))
+    : favorites.value
+
+  return [...matches].sort((a, b) => {
+    if (sortOrder.value === 'rating-asc') return a.rating - b.rating
+    if (sortOrder.value === 'rating-desc') return b.rating - a.rating
+    const comparison = titleCollator.compare(a.title, b.title)
+    return sortOrder.value === 'title-desc' ? -comparison : comparison
+  })
+})
 
 // "1 œuvre" / "3 œuvres" : recalculé automatiquement à chaque suppression
 const countLabel = computed(() => {
   const n = favorites.value.length
   return `${n} œuvre${n > 1 ? 's' : ''}`
 })
+
+function search() {
+  appliedQuery.value = query.value.trim().toLowerCase()
+}
 
 // id du favori en attente de confirmation (null = aucun)
 const confirmingId = ref(null)
@@ -51,7 +74,10 @@ async function saveEdit({ rating, comment }) {
       return sessionExpired()
     }
     const data = await res.json().catch(() => null)
-    if (!res.ok) throw new Error(data?.error ?? `Erreur ${res.status}`)
+    if (!res.ok) {
+      modalError.value = data?.error ?? `Erreur ${res.status}`
+      return
+    }
     // on remplace l'ancien favori par la version renvoyée par le serveur
     favorites.value = favorites.value.map((f) => (f.id === data.id ? data : f))
     closeEdit()
@@ -69,7 +95,10 @@ async function loadFavorites() {
   try {
     const res = await auth.authFetch('/api/me/favorites')
     if (res.status === 401) return sessionExpired()
-    if (!res.ok) throw new Error(`Erreur ${res.status}`)
+    if (!res.ok) {
+      error.value = `Erreur ${res.status}`
+      return
+    }
     favorites.value = await res.json()
   } catch (e) {
     error.value = e.message
@@ -83,7 +112,10 @@ async function removeFavorite(id) {
   try {
     const res = await auth.authFetch(`/api/me/favorites/${id}`, { method: 'DELETE' })
     if (res.status === 401) return sessionExpired()
-    if (!res.ok && res.status !== 404) throw new Error(`Erreur ${res.status}`)
+    if (!res.ok && res.status !== 404) {
+      error.value = `Erreur ${res.status}`
+      return
+    }
     favorites.value = favorites.value.filter((f) => f.id !== id)
   } catch (e) {
     error.value = e.message
@@ -117,14 +149,37 @@ onMounted(loadFavorites)
   <template v-else>
     <p v-if="error" class="error">{{ error }}</p>
 
+    <div v-if="favorites.length" class="favorites-controls">
+      <form class="search-bar" @submit.prevent="search">
+        <input
+          v-model="query"
+          placeholder="Titre d'un film ou d'une série"
+          @input="search"
+        />
+        <button type="submit" :disabled="loading">
+          {{ loading ? 'Recherche…' : 'Rechercher' }}
+        </button>
+      </form>
+      <div class="sort-control">
+        <select v-model="sortOrder" aria-label="Trier les favoris">
+          <option value="rating-asc">Note la plus basse</option>
+          <option value="rating-desc">Note la plus haute</option>
+          <option value="title-asc">Ordre alphabétique A → Z</option>
+          <option value="title-desc">Ordre alphabétique inverse Z → A</option>
+        </select>
+      </div>
+    </div>
+
     <p v-if="favorites.length === 0 && !error" class="info">
       Aucun favori pour l'instant.
       <RouterLink to="/search">Rechercher une œuvre →</RouterLink>
     </p>
 
-    <ul v-else class="media-grid">
+    <p v-else-if="filteredFavorites.length === 0 && !error" class="info">Aucun résultat</p>
+
+    <ul v-else-if="!error" class="media-grid">
       <MediaCard
-        v-for="fav in favorites"
+        v-for="fav in filteredFavorites"
         :key="fav.id"
         :title="fav.title"
         :poster="fav.poster"
@@ -169,6 +224,51 @@ onMounted(loadFavorites)
 </template>
 
 <style scoped>
+.search-bar {
+  display: flex;
+  flex: 1;
+}
+
+.search-bar input {
+  flex: 1;
+}
+
+.favorites-controls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.sort-control {
+  display: flex;
+  align-items: center;
+}
+
+.sort-control select {
+  height: calc(2.7em + 2px);
+  padding: 0.6em 2.5em 0.6em 0.8em;
+  border: 1px solid var(--bg);
+  background: var(--surface);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+    linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.05em) 50%,
+    calc(100% - 0.8em) 50%;
+  background-size: 0.25em 0.25em;
+  background-repeat: no-repeat;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  appearance: none;
+}
+
+.sort-control select option {
+  background: var(--surface);
+  color: var(--text);
+}
+
 .page-head {
   display: flex;
   justify-content: space-between;
