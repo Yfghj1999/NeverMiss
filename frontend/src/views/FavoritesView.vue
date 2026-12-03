@@ -9,15 +9,25 @@ const auth = useAuthStore()
 const router = useRouter()
 const query = ref('')
 const appliedQuery = ref('')
+const sortOrder = ref('title-asc')
 const favorites = ref([])
 const error = ref('')
 const loading = ref(true)
 
+const titleCollator = new Intl.Collator('fr', { sensitivity: 'base' })
+
 const filteredFavorites = computed(() => {
   const q = appliedQuery.value.toLowerCase()
-  return q
+  const matches = q
     ? favorites.value.filter((fav) => fav.title.toLowerCase().includes(q))
     : favorites.value
+
+  return [...matches].sort((a, b) => {
+    if (sortOrder.value === 'rating-asc') return a.rating - b.rating
+    if (sortOrder.value === 'rating-desc') return b.rating - a.rating
+    const comparison = titleCollator.compare(a.title, b.title)
+    return sortOrder.value === 'title-desc' ? -comparison : comparison
+  })
 })
 
 // "1 œuvre" / "3 œuvres" : recalculé automatiquement à chaque suppression
@@ -139,12 +149,23 @@ onMounted(loadFavorites)
   <template v-else>
     <p v-if="error" class="error">{{ error }}</p>
 
-    <form v-if="favorites.length" class="search-bar" @submit.prevent="search">
-      <input v-model="query" placeholder="Titre d'un film ou d'une série" />
-      <button type="submit" :disabled="loading">
-        {{ loading ? 'Recherche…' : 'Rechercher' }}
-      </button>
-    </form>
+    <div v-if="favorites.length" class="favorites-controls">
+      <form class="search-bar" @submit.prevent="search">
+        <input v-model="query" placeholder="Titre d'un film ou d'une série" />
+        <button type="submit" :disabled="loading">
+          {{ loading ? 'Recherche…' : 'Rechercher' }}
+        </button>
+      </form>
+      <label class="sort-control">
+        Trier par
+        <select v-model="sortOrder">
+          <option value="rating-asc">Note la plus basse</option>
+          <option value="rating-desc">Note la plus haute</option>
+          <option value="title-asc">Ordre alphabétique A → Z</option>
+          <option value="title-desc">Ordre alphabétique inverse Z → A</option>
+        </select>
+      </label>
+    </div>
 
     <p v-if="favorites.length === 0 && !error" class="info">
       Aucun favori pour l'instant.
@@ -202,11 +223,24 @@ onMounted(loadFavorites)
 <style scoped>
 .search-bar {
   display: flex;
-  margin-bottom: 2rem;
+  flex: 1;
 }
 
 .search-bar input {
   flex: 1;
+}
+
+.favorites-controls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.sort-control {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .page-head {
