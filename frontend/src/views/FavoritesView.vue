@@ -156,15 +156,14 @@ onMounted(loadFavorites)
           {{ loading ? 'Recherche…' : 'Rechercher' }}
         </button>
       </form>
-      <label class="sort-control">
-        Trier par
-        <select v-model="sortOrder">
+      <div class="sort-control">
+        <select v-model="sortOrder" aria-label="Trier les favoris">
           <option value="rating-asc">Note la plus basse</option>
           <option value="rating-desc">Note la plus haute</option>
           <option value="title-asc">Ordre alphabétique A → Z</option>
           <option value="title-desc">Ordre alphabétique inverse Z → A</option>
         </select>
-      </label>
+      </div>
     </div>
 
     <p v-if="favorites.length === 0 && !error" class="info">
@@ -240,7 +239,21 @@ onMounted(loadFavorites)
 .sort-control {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+}
+
+.sort-control select {
+  padding: 0.6em 0.8em;
+  border: 1px solid var(--bg);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.sort-control select option {
+  background: var(--surface);
+  color: var(--text);
 }
 
 .page-head {
