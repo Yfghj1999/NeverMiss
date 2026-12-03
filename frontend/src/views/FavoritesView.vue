@@ -7,15 +7,28 @@ import FavoriteModal from '@/components/FavoriteModal.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
+const query = ref('')
+const appliedQuery = ref('')
 const favorites = ref([])
 const error = ref('')
 const loading = ref(true)
+
+const filteredFavorites = computed(() => {
+  const q = appliedQuery.value.toLowerCase()
+  return q
+    ? favorites.value.filter((fav) => fav.title.toLowerCase().includes(q))
+    : favorites.value
+})
 
 // "1 œuvre" / "3 œuvres" : recalculé automatiquement à chaque suppression
 const countLabel = computed(() => {
   const n = favorites.value.length
   return `${n} œuvre${n > 1 ? 's' : ''}`
 })
+
+function search() {
+  appliedQuery.value = query.value.trim().toLowerCase()
+}
 
 // id du favori en attente de confirmation (null = aucun)
 const confirmingId = ref(null)
@@ -51,7 +64,10 @@ async function saveEdit({ rating, comment }) {
       return sessionExpired()
     }
     const data = await res.json().catch(() => null)
-    if (!res.ok) throw new Error(data?.error ?? `Erreur ${res.status}`)
+    if (!res.ok) {
+      modalError.value = data?.error ?? `Erreur ${res.status}`
+      return
+    }
     // on remplace l'ancien favori par la version renvoyée par le serveur
     favorites.value = favorites.value.map((f) => (f.id === data.id ? data : f))
     closeEdit()
@@ -69,7 +85,10 @@ async function loadFavorites() {
   try {
     const res = await auth.authFetch('/api/me/favorites')
     if (res.status === 401) return sessionExpired()
-    if (!res.ok) throw new Error(`Erreur ${res.status}`)
+    if (!res.ok) {
+      error.value = `Erreur ${res.status}`
+      return
+    }
     favorites.value = await res.json()
   } catch (e) {
     error.value = e.message
@@ -83,7 +102,10 @@ async function removeFavorite(id) {
   try {
     const res = await auth.authFetch(`/api/me/favorites/${id}`, { method: 'DELETE' })
     if (res.status === 401) return sessionExpired()
-    if (!res.ok && res.status !== 404) throw new Error(`Erreur ${res.status}`)
+    if (!res.ok && res.status !== 404) {
+      error.value = `Erreur ${res.status}`
+      return
+    }
     favorites.value = favorites.value.filter((f) => f.id !== id)
   } catch (e) {
     error.value = e.message
@@ -117,14 +139,23 @@ onMounted(loadFavorites)
   <template v-else>
     <p v-if="error" class="error">{{ error }}</p>
 
+    <form v-if="favorites.length" class="search-bar" @submit.prevent="search">
+      <input v-model="query" placeholder="Titre d'un film ou d'une série" />
+      <button type="submit" :disabled="loading">
+        {{ loading ? 'Recherche…' : 'Rechercher' }}
+      </button>
+    </form>
+
     <p v-if="favorites.length === 0 && !error" class="info">
       Aucun favori pour l'instant.
       <RouterLink to="/search">Rechercher une œuvre →</RouterLink>
     </p>
 
-    <ul v-else class="media-grid">
+    <p v-else-if="filteredFavorites.length === 0 && !error" class="info">Aucun résultat</p>
+
+    <ul v-else-if="!error" class="media-grid">
       <MediaCard
-        v-for="fav in favorites"
+        v-for="fav in filteredFavorites"
         :key="fav.id"
         :title="fav.title"
         :poster="fav.poster"
@@ -169,6 +200,15 @@ onMounted(loadFavorites)
 </template>
 
 <style scoped>
+.search-bar {
+  display: flex;
+  margin-bottom: 2rem;
+}
+
+.search-bar input {
+  flex: 1;
+}
+
 .page-head {
   display: flex;
   justify-content: space-between;
