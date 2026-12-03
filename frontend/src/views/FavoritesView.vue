@@ -244,7 +244,6 @@ onMounted(loadFavorites)
 .sort-control select {
   padding: 0.6em 0.8em;
   border: 1px solid var(--bg);
-  border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
   font: inherit;
