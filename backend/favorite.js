@@ -1,9 +1,8 @@
 import express from "express"
 import {createFavorite, deleteFavoriteById, getFavoritesByUserId, updateFavorite} from './database/database.js'
-import { validate, favoriteSchema, favoriteIdSchema } from './validation.js'
+import { validate, favoriteSchema, favoriteIdSchema, favoriteUpdateSchema } from './validation.js'
 
 const meRouter = express.Router();
-const MAX_COMMENT = 280; // même limite que le front (FavoriteModal.vue)
 
 meRouter.get('/favorites', async(req, res) => {
     const userId = req.user?.id;
@@ -62,46 +61,26 @@ meRouter.delete('/favorites/:id', validate({ params: favoriteIdSchema }), async(
         return res.status(500).json({error: 'Erreur lors de la suppression du favori'});
     }
 });
-meRouter.patch('/favorites/:id', async (req, res) => {
-    const userId = req.user?.id;
-    if (!Number.isInteger(userId) || userId <= 0) {
-        return res.status(401).json({error: 'Authentification requise'});
-    }
 
-    const id = Number(req.params.id);
-    if (!Number.isInteger(id) || id <= 0) {
-        return res.status(404).json({error: 'Favori non trouvé'});
-    }
+meRouter.patch('/favorites/:id',
+    validate({ params: favoriteIdSchema, body: favoriteUpdateSchema }),
+    async (req, res) => {
+        const userId = req.user?.id;
+        if (!Number.isInteger(userId) || userId <= 0) {
+            return res.status(401).json({error: 'Authentification requise'});
+        }
 
-    // PATCH = modification partielle : on ne garde que les champs envoyés
-    const { rating, comment } = req.body ?? {};
-    const data = {};
-    if (rating !== undefined) {
-        if (!Number.isInteger(rating) || rating < 0 || rating > 5) {
-            return res.status(400).json({error: 'rating doit être un entier entre 0 et 5'});
+        try {
+            // req.body ne contient que les champs envoyés, déjà validés et nettoyés par Zod
+            const favorite = await updateFavorite(userId, req.params.id, req.body);
+            if (!favorite) {
+                return res.status(404).json({error: 'Favori non trouvé'});
+            }
+            return res.json(favorite);
+        } catch (err) {
+            console.error(err);
+            return res.status(500).json({error: 'Erreur lors de la modification du favori'});
         }
-        data.rating = rating;
-    }
-    if (comment !== undefined) {
-        if (typeof comment !== 'string' || comment.length > MAX_COMMENT) {
-            return res.status(400).json({error: `comment doit faire au plus ${MAX_COMMENT} caractères`});
-        }
-        data.comment = comment.trim();
-    }
-    if (Object.keys(data).length === 0) {
-        return res.status(400).json({error: 'rien à modifier : envoyer rating et/ou comment'});
-    }
-
-    try {
-        const favorite = await updateFavorite(userId, id, data);
-        if (!favorite) {
-            return res.status(404).json({error: 'Favori non trouvé'});
-        }
-        return res.json(favorite);
-    } catch (err) {
-        console.error(err);
-        return res.status(500).json({error: 'Erreur lors de la modification du favori'});
-    }
-});
+    });
 
 export default meRouter;
