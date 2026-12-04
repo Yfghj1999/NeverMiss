@@ -18,8 +18,8 @@ export default defineConfig({
     coverage: {
       provider: 'v8',                       // valeur par défaut, écrite pour être explicite
       allowExternal: true,
-      include: ['index.js', 'favorite.js', 'validation.js', databaseSource],
-      exclude: ['tests/**'],
+      include: ['src/**/*.js', databaseSource],
+      exclude: ['tests/**', 'src/server.js'],  // server.js ne fait qu'ouvrir le port : jamais importé par les tests
       reporter: ['text', 'html', 'json-summary'],   // text = logs, html = rapport, json-summary = résumé CI
       thresholds: {                         // sous 50 %, la commande échoue → la CI passe en rouge
         lines: 50,

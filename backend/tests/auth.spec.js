@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
-import { app } from '../index.js'
+import { app } from '../src/app.js'
 import { createUser, getRefreshToken } from '../database/database.js'
 import { testDatabase } from '../database/test-client.js'
 

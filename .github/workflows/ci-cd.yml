@@ -72,7 +72,7 @@ jobs:
       - name: API — démarrage + appel de chaque routeur
         id: smoke
         run: |
-          node index.js > api.log 2>&1 &
+          node src/server.js > api.log 2>&1 &
           API=http://localhost:$PORT
           curl -s -o /dev/null --retry 20 --retry-delay 1 --retry-connrefused $API   # attend que l'API écoute (20 s max)
 
