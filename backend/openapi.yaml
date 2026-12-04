@@ -470,11 +470,15 @@ components:
           example:
             error: 'id : Entrée invalide : nombre attendu, NaN reçu'
     ServerError:
-      description: Erreur inattendue du serveur
+      description: |
+        Erreur inattendue du serveur. Réponse générique du middleware d'erreur centralisé :
+        le détail est écrit dans les logs du serveur, jamais renvoyé au client.
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+          example:
+            error: erreur serveur
 
   schemas:
     Error:
