@@ -49,9 +49,6 @@ meRouter.delete('/favorites/:id', validate({ params: favoriteIdSchema }), async(
     }
 
     const { id } = req.params;
-    // if (!Number.isInteger(id) || id <= 0) {
-    //     return res.status(404).json({error: 'Favori non trouvé'});
-    // }
 
     try {
         const result = await deleteFavoriteById(userId, id);
