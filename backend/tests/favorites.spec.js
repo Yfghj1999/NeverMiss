@@ -319,12 +319,30 @@ describe('Routes des favoris', () => {
       ).resolves.toMatchObject({ rating: 5 })
     })
 
-    it.each(['999999', 'abc'])('retourne 404 pour l’identifiant « %s »', async (id) => {
+    it('retourne 404 pour un favori inexistant', async () => {
+      const response = await request(createFavoritesApp(userId))
+        .patch('/me/favorites/999999')
+        .send({ rating: 3 })
+
+      expect(response.status).toBe(404)
+    })
+
+    it.each(['abc', '0', '-3'])('refuse l’identifiant invalide « %s »', async (id) => {
       const response = await request(createFavoritesApp(userId))
         .patch(`/me/favorites/${id}`)
         .send({ rating: 3 })
 
-      expect(response.status).toBe(404)
+      expect(response.status).toBe(400)
+    })
+
+    it('renvoie un message sans champ quand il n’y a rien à modifier', async () => {
+      const favorite = await createFavoriteFor(userId)
+
+      const response = await request(createFavoritesApp(userId))
+        .patch(`/me/favorites/${favorite.id}`)
+        .send({})
+
+      expect(response.body.error).toBe('rien à modifier : envoyer rating et/ou comment')
     })
   })
 })
