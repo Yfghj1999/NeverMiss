@@ -140,9 +140,9 @@ Chaque merge sur `main` déclenche ensuite le déploiement automatique sur le VP
 
 | Membre | Rôle principal |
 |---|---|
-| Jonas | Base de données (Prisma, SQLite), tests du backend |
-| Thomas | API REST, authentification, intégration TMDB, déploiement |
-| Edouard | Frontend (Vue), design, branchement de l'API, gestion du projet, gitflow | 
+| Jonas TOUAIBI| Base de données (Prisma, SQLite), tests du backend |
+| Thomas SAJUS| API REST, authentification, intégration TMDB, déploiement |
+| Edouard MAIGNE| Frontend (Vue), design, branchement de l'API, gestion du projet, gitflow | 
 
 - Une branche par fonctionnalité, fusionnée dans `main` par une pull request relue par un autre membre
 - Messages de commit : `TYPE(scope): description` (ex. `FEAT(auth): …`, `FIX(test): …`)
