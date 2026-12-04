@@ -25,7 +25,7 @@ describe('Routes d’authentification', () => {
 
   // Le middleware validate renvoie « <champ> : <message> » pour chaque erreur Zod, séparées par « , ».
   // Les messages par défaut de Zod dépendent de sa version : on ne vérifie que le champ en cause.
-  // Les messages personnalisés des schémas (validation.js) sont vérifiés mot pour mot.
+  // Les messages personnalisés des schémas (src/schemas/) sont vérifiés mot pour mot.
 
   it('refuse une inscription sans adresse e-mail ni mot de passe', async () => {
     const response = await request(app).post('/auth/register').send({})
