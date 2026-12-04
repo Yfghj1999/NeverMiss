@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
-import { app } from '../index.js'
+import { app } from '../src/app.js'
 
 describe('Recherche de médias', () => {
   afterEach(() => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import request from 'supertest'
-import { app } from '../index.js'
+import { app } from '../src/app.js'
 
 describe('API SeenFlix', () => {
   it('expose la route de recherche de médias', async () => {

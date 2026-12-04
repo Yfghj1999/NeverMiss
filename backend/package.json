@@ -2,13 +2,13 @@
   "name": "seenflix-backend",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "src/server.js",
   "type": "module",
   "scripts": {
     "docs:lint": "redocly lint openapi.yaml",
     "docs:build": "redocly build-docs openapi.yaml -o docs/index.html",
-    "dev": "node node_modules/nodemon/bin/nodemon.js index.js",
-    "start": "node index.js",
+    "dev": "node node_modules/nodemon/bin/nodemon.js src/server.js",
+    "start": "node src/server.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"

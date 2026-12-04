@@ -8,7 +8,7 @@ module.exports = {
     {
       name: 'seenflix-api',
       cwd: path.join(APP_DIR, 'backend'),
-      script: 'index.js',
+      script: 'src/server.js',
       // Node charge le .env AVANT d'évaluer les imports : DATABASE_URL est donc
       // déjà défini quand database.js est importé.
       node_args: `--env-file=${path.join(APP_DIR, '.env')}`,

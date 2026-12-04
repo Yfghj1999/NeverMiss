@@ -1,7 +1,7 @@
 import express from 'express'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import request from 'supertest'
-import meRouter from '../favorite.js'
+import meRouter from '../src/routes/favorites.routes.js'
 import { createUser } from '../database/database.js'
 import { testDatabase } from '../database/test-client.js'
 
