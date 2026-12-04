@@ -155,6 +155,7 @@ describe('Recherche de médias', () => {
     const response = await request(app).get('/media/search?q=tmdb-network-error-unique')
 
     expect(response.status).toBe(500)
-    expect(response.body.error).toBe('Erreur lors de la recherche de media')
+    // message générique du middleware d'erreur centralisé (le détail reste dans les logs)
+    expect(response.body.error).toBe('erreur serveur')
   })
 })

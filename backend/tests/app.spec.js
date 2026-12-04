@@ -18,9 +18,22 @@ describe('API SeenFlix', () => {
     expect(response.body.error).toBe('token manquant')
   })
 
-  it('renvoie une réponse 404 pour une route inconnue', async () => {
+  it('renvoie une réponse 404 en JSON pour une route inconnue', async () => {
     const response = await request(app).get('/route-inconnue')
 
     expect(response.status).toBe(404)
+    expect(response.headers['content-type']).toMatch(/json/)
+    expect(response.body.error).toBe('route introuvable : GET /route-inconnue')
+  })
+
+  it('renvoie une réponse 400 en JSON pour un corps JSON malformé', async () => {
+    const response = await request(app)
+      .post('/auth/login')
+      .set('Content-Type', 'application/json')
+      .send('{"email":')
+
+    expect(response.status).toBe(400)
+    expect(response.headers['content-type']).toMatch(/json/)
+    expect(response.body.error).toBe('corps de requête : JSON invalide')
   })
 })
