@@ -16,9 +16,17 @@ export default defineConfig({
       },
     },
     coverage: {
+      provider: 'v8',                       // valeur par défaut, écrite pour être explicite
       allowExternal: true,
-      include: ['index.js', 'favorite.js', databaseSource],
+      include: ['index.js', 'favorite.js', 'validation.js', databaseSource],
       exclude: ['tests/**'],
+      reporter: ['text', 'html', 'json-summary'],   // text = logs, html = rapport, json-summary = résumé CI
+      thresholds: {                         // sous 50 %, la commande échoue → la CI passe en rouge
+        lines: 50,
+        statements: 50,
+        functions: 50,
+        branches: 50,
+      },
     },
   },
 })

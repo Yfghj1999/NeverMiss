@@ -47,11 +47,27 @@ jobs:
           npm run test:db
           npm test --if-present                    # les tests unitaires seront pris dès qu'un script "test" existera
 
-      - name: API — installation + tests unitaires
+      - name: API — installation + tests unitaires + couverture
         run: |
           npm ci
           npm run docs:lint
-          npm test --if-present
+          npm run test:coverage                    # échoue si la couverture passe sous les seuils de vitest.config.js
+
+      - name: Couverture — résumé dans la page du run
+        if: ${{ !cancelled() }}                    # même si le seuil n'est pas atteint
+        run: |
+          [ -f coverage/coverage-summary.json ] || exit 0
+          jq -r '.total | "## Couverture backend\n\n| | % |\n|---|---|\n| Lignes | \(.lines.pct) |\n| Instructions | \(.statements.pct) |\n| Fonctions | \(.functions.pct) |\n| Branches | \(.branches.pct) |"' \
+            coverage/coverage-summary.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Couverture — rapport HTML
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-backend
+          path: backend/coverage/                  # chemin depuis la racine : working-directory ne s'applique pas aux "uses:"
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: API — démarrage + appel de chaque routeur
         id: smoke
