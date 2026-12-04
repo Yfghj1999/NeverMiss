@@ -4,7 +4,7 @@ import { validate, favoriteSchema, favoriteIdSchema, favoriteUpdateSchema } from
 
 const meRouter = express.Router();
 
-meRouter.get('/favorites', async(req, res) => {
+meRouter.get('/favorites', async (req, res, next) => {
     const userId = req.user?.id;
     if (!Number.isInteger(userId) || userId <= 0) {
         return res.status(401).json({error: 'Authentification requise'});
@@ -14,12 +14,11 @@ meRouter.get('/favorites', async(req, res) => {
         const favorites = await getFavoritesByUserId(userId);
         return res.json(favorites);
     } catch (err) {
-        console.error(err);
-        return res.status(500).json({error: 'Erreur lors de la récupération des favoris'});
+        return next(err); // le middleware d'erreur centralisé journalise et répond
     }
 });
 
-meRouter.post('/favorites', validate({ body: favoriteSchema }), async(req, res) => {
+meRouter.post('/favorites', validate({ body: favoriteSchema }), async (req, res, next) => {
     const userId = req.user?.id;
     if (!Number.isInteger(userId) || userId <= 0) {
         return res.status(401).json({error: 'Authentification requise'});
@@ -36,12 +35,11 @@ meRouter.post('/favorites', validate({ body: favoriteSchema }), async(req, res) 
             return res.status(409).json({error: 'Cette œuvre est déjà dans vos favoris'});
         }
 
-        console.error(err);
-        return res.status(500).json({error: 'Erreur lors de l\'ajout du favori'});
+        return next(err); // le middleware d'erreur centralisé journalise et répond
     }
 })
 
-meRouter.delete('/favorites/:id', validate({ params: favoriteIdSchema }), async(req, res) => {
+meRouter.delete('/favorites/:id', validate({ params: favoriteIdSchema }), async (req, res, next) => {
     const userId = req.user?.id;
     if (!Number.isInteger(userId) || userId <= 0) {
         return res.status(401).json({error: 'Authentification requise'});
@@ -57,14 +55,13 @@ meRouter.delete('/favorites/:id', validate({ params: favoriteIdSchema }), async(
             return res.status(404).json({error: 'Favori non trouvé'});
         }
     } catch (err) {
-        console.error(err);
-        return res.status(500).json({error: 'Erreur lors de la suppression du favori'});
+        return next(err); // le middleware d'erreur centralisé journalise et répond
     }
 });
 
 meRouter.patch('/favorites/:id',
     validate({ params: favoriteIdSchema, body: favoriteUpdateSchema }),
-    async (req, res) => {
+    async (req, res, next) => {
         const userId = req.user?.id;
         if (!Number.isInteger(userId) || userId <= 0) {
             return res.status(401).json({error: 'Authentification requise'});
@@ -78,8 +75,7 @@ meRouter.patch('/favorites/:id',
             }
             return res.json(favorite);
         } catch (err) {
-            console.error(err);
-            return res.status(500).json({error: 'Erreur lors de la modification du favori'});
+            return next(err); // le middleware d'erreur centralisé journalise et répond
         }
     });
 
