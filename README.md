@@ -40,20 +40,26 @@ et gérer une liste personnelle de favoris notés et commentés.
 | Couche | Technologies |
 |---|---|
 | Frontend | Vue 3, Vue Router, Pinia, Vite, Vitest |
-| Backend | Node.js, Express, jsonwebtoken, bcrypt, Vitest + Supertest |
+| Backend | Node.js, Express, jsonwebtoken, bcrypt, Zod, Vitest + Supertest |
 | Base de données | SQLite via Prisma 7 |
 | Documentation | OpenAPI 3.1 (`backend/openapi.yaml`), page générée par Redocly |
-| CI/CD | GitHub Actions (tests, lint, build) puis déploiement sur VPS (nginx + PM2) |
+| CI/CD | GitHub Actions (tests, couverture, lint, build) puis déploiement sur VPS (nginx + PM2) |
 
 ## Structure du dépôt
 
 ```
 backend/
-  index.js            routes /auth et /media, middleware d'authentification
-  favorite.js         routes /me/favorites
+  src/
+    server.js         point d'entrée : lance l'API sur le PORT du .env
+    app.js            application Express : middlewares globaux, montage des routes, /docs
+    config.js         chargement du .env
+    routes/           couche HTTP : lit la requête, appelle un service, choisit le code HTTP
+    services/         logique métier : authentification et tokens, favoris, TMDB + cache
+    middlewares/      authenticate (JWT), validate (Zod), errorHandlers (404 et erreurs en JSON)
+    schemas/          schémas Zod de validation des entrées
+  database/           Prisma : schéma (modèles), migrations, accès à la base, seed
+  tests/              tests du backend (Vitest + Supertest)
   openapi.yaml        documentation de l'API
-  database/           Prisma : schéma, migrations, accès à la base, seed
-  tests/              tests unitaires du backend
 frontend/
   src/views/          pages (accueil, connexion, recherche, favoris)
   src/components/     MediaCard, FavoriteModal
@@ -61,6 +67,31 @@ frontend/
   src/__tests__/      tests unitaires du frontend
 deploy/               script de déploiement, configuration nginx et PM2
 ```
+
+### Parcours d'une requête dans le backend
+
+```
+requête → authenticate / validate → routes/ → services/ → database/ (Prisma → SQLite)
+                                                    └──→ API TMDB (tmdb.service, cache 10 min)
+
+route inconnue    → notFound                 → 404 { "error": "route introuvable : ..." }
+JSON malformé     → errorHandler             → 400 { "error": "corps de requête : JSON invalide" }
+erreur inattendue → next(err) → errorHandler → 500 { "error": "erreur serveur" }
+```
+
+## Choix techniques
+
+- **`/media/search` plutôt que `/movies/search`** : la route renvoie des films **et** des séries
+  (endpoint `search/multi` de TMDB), « media » décrit mieux son contenu.
+- **Erreurs au format `{ "error": "message" }`** : un format unique pour toutes les erreurs,
+  simple à afficher côté front (le `{ error: { message, code } }` du sujet est donné en exemple).
+- **`database/` en dehors de `src/`** : c'est un package npm à part (Prisma, client généré,
+  migrations), selon la convention Prisma. Les modèles sont décrits dans `prisma/schema.prisma`.
+- **Contrat des services** : un échec prévu (doublon, mauvais mot de passe, token révoqué) est renvoyé
+  comme une valeur (`{ success: false, msg }`, ou `null` / `false` pour les favoris) et la route choisit
+  le code HTTP ; une erreur imprévue est levée et traitée par le middleware d'erreur centralisé.
+- **Refresh tokens** : stockés en base, remplacés à chaque renouvellement (rotation, usage unique)
+  et révoqués à la déconnexion.
 
 ## Prérequis
 
@@ -116,7 +147,7 @@ La documentation de l'API est sur http://localhost:3000/docs.
 | `backend/database` | `npm run seed` | crée le compte de démo et ses favoris (relançable sans doublon) |
 | `backend/database` | `npm run db:reset` | ⚠️ **efface toute la base**, rejoue les migrations puis le seed |
 | `backend` | `npm test` | tests du backend (base SQLite dédiée aux tests) |
-| `backend` | `npm run test:coverage` | tests + rapport de couverture |
+| `backend` | `npm run test:coverage` | tests + rapport de couverture (échoue sous 50 %, rapport HTML dans `backend/coverage/`) |
 | `backend` | `npm run docs:lint` | vérifie que `openapi.yaml` est valide |
 | `frontend` | `npx vitest run` | tests du frontend |
 | `frontend` | `npm run lint` | lint (ESLint + oxlint) |
@@ -129,11 +160,23 @@ La documentation de l'API est sur http://localhost:3000/docs.
 | `backend/database/prisma/migrations/` | `npx prisma migrate deploy` dans `backend/database` |
 | `backend/database/prisma/schema.prisma` | `npx prisma generate` dans `backend/database` |
 
+## Problèmes fréquents
+
+| Erreur | Solution |
+|---|---|
+| `Cannot find package '...'` | `npm install` dans le dossier concerné (`backend`, `backend/database` ou `frontend`) |
+| `TMDB a répondu 401` | `API_READ_ACCESS_TOKEN` absent ou invalide dans `.env` |
+| L'API ne démarre pas sur le port 3000 | `PORT` vide dans `.env` : le mettre à `3000` (le proxy Vite vise ce port) |
+| `EADDRINUSE` | Le port est déjà utilisé : arrêter l'autre serveur ou changer `PORT` |
+
 ## Tests et qualité
 
 La CI (GitHub Actions) vérifie à chaque push : les migrations sur une base vierge,
-les tests du backend, la validité de la documentation, un appel réel à chaque routeur
+les tests du backend et leur couverture (au moins 50 % des lignes, instructions, fonctions
+et branches), la validité de la documentation, un appel réel à chaque routeur
 de l'API, puis le lint, les tests et le build du frontend.
+Le résumé de la couverture s'affiche en haut de la page de chaque run, et le rapport HTML
+complet se télécharge dans la section « Artifacts » (`coverage-backend`).
 Chaque merge sur `main` déclenche ensuite le déploiement automatique sur le VPS.
 
 ## Équipe et organisation
