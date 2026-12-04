@@ -12,6 +12,8 @@ info:
     `Authorization: Bearer <accessToken>`. `POST /auth/logout` révoque le refresh token.
 
     **Erreurs** : toutes les erreurs ont la forme `{ "error": "message" }`.
+    Pour une donnée invalide (400), les entrées sont validées avec Zod et le message indique
+    le champ en cause : `"password : le mot de passe doit faire au moins 8 caractères"`.
 
 servers:
   - url: https://seenflix.thomassajus.fr/api
@@ -38,15 +40,15 @@ paths:
       summary: Créer un compte
       description: |
         Crée un utilisateur. L'email est mis en minuscules et le mot de passe
-        est hashé avec bcrypt avant d'être enregistré (jamais stocké en clair).
-        Le frontend impose en plus un mot de passe d'au moins 8 caractères.
+        (8 à 72 caractères) est hashé avec bcrypt avant d'être enregistré
+        (jamais stocké en clair).
       security: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Credentials'
+              $ref: '#/components/schemas/RegisterInput'
       responses:
         '201':
           description: Compte créé
@@ -57,13 +59,18 @@ paths:
               example:
                 message: bienvenue sur notre site alice
         '400':
-          description: Email ou mot de passe absent
+          description: Email invalide, ou mot de passe trop court / trop long
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-              example:
-                error: un email et un mot de passe sont requis
+              examples:
+                email:
+                  value:
+                    error: 'email : email invalide'
+                motDePasse:
+                  value:
+                    error: 'password : le mot de passe doit faire au moins 8 caractères'
         '409':
           description: Un compte existe déjà avec cet email
           content:
@@ -89,7 +96,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Credentials'
+              $ref: '#/components/schemas/LoginInput'
       responses:
         '200':
           description: Connexion réussie
@@ -104,13 +111,13 @@ paths:
                         type: string
                         example: Connexion réussie
         '400':
-          description: Email ou mot de passe absent
+          description: Email invalide ou mot de passe absent
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
               example:
-                error: un email et un mot de passe sont requis
+                error: 'password : mot de passe requis'
         '401':
           description: Identifiants incorrects (même message que l'email existe ou non)
           content:
@@ -238,10 +245,11 @@ paths:
         - name: q
           in: query
           required: true
-          description: Mot-clé recherché (titre d'un film ou d'une série)
+          description: Mot-clé recherché (titre d'un film ou d'une série), espaces autour retirés
           schema:
             type: string
             minLength: 1
+            maxLength: 100
           example: breaking bad
       responses:
         '200':
@@ -253,13 +261,13 @@ paths:
                 items:
                   $ref: '#/components/schemas/Media'
         '400':
-          description: Paramètre `q` absent ou vide
+          description: Paramètre `q` absent, vide ou de plus de 100 caractères
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
               example:
-                error: Paramètre q requis
+                error: 'q : paramètre q requis'
         '502':
           description: TMDB a répondu par une erreur
           content:
@@ -318,13 +326,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/Favorite'
         '400':
-          description: Données invalides
+          description: Données invalides (le message indique le champ en cause)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-              example:
-                error: tmdbId, type, title, rating, comment ou poster invalide
+              examples:
+                note:
+                  value:
+                    error: 'rating : Trop grand : nombre doit être <=5'
+                identifiant:
+                  value:
+                    error: 'tmdbId : Entrée invalide : nombre attendu, chaîne de caractères reçu'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '409':
@@ -372,7 +385,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Favorite'
         '400':
-          description: Note ou commentaire invalide, ou rien à modifier
+          description: Identifiant, note ou commentaire invalide, ou rien à modifier
           content:
             application/json:
               schema:
@@ -380,13 +393,16 @@ paths:
               examples:
                 note:
                   value:
-                    error: rating doit être un entier entre 0 et 5
+                    error: 'rating : Trop grand : nombre doit être <=5'
                 commentaire:
                   value:
-                    error: comment doit faire au plus 280 caractères
+                    error: 'comment : Trop grand : chaîne de caractères doit avoir <=280 caractères'
                 vide:
                   value:
                     error: 'rien à modifier : envoyer rating et/ou comment'
+                identifiant:
+                  value:
+                    error: 'id : Entrée invalide : nombre attendu, NaN reçu'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -403,6 +419,8 @@ paths:
       responses:
         '204':
           description: Favori supprimé (pas de contenu)
+        '400':
+          $ref: '#/components/responses/InvalidFavoriteId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -443,12 +461,24 @@ components:
             $ref: '#/components/schemas/Error'
           example:
             error: Favori non trouvé
-    ServerError:
-      description: Erreur inattendue du serveur
+    InvalidFavoriteId:
+      description: Identifiant invalide (pas un entier strictement positif)
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+          example:
+            error: 'id : Entrée invalide : nombre attendu, NaN reçu'
+    ServerError:
+      description: |
+        Erreur inattendue du serveur. Réponse générique du middleware d'erreur centralisé :
+        le détail est écrit dans les logs du serveur, jamais renvoyé au client.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: erreur serveur
 
   schemas:
     Error:
@@ -466,7 +496,24 @@ components:
         message:
           type: string
 
-    Credentials:
+    RegisterInput:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          description: Espaces retirés et mis en minuscules avant vérification
+          example: alice@example.org
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+          description: 72 caractères au maximum, car bcrypt ignore ce qui dépasse
+          example: Passw0rd!
+
+    LoginInput:
       type: object
       required: [email, password]
       properties:

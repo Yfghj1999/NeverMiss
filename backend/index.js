@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { createUser, login, saveRefreshToken, getRefreshToken } from './database/database.js';
 import { validate, registerSchema, loginSchema, refreshSchema, searchSchema } from './validation.js';
 import path from 'node:path';
+import { notFound, errorHandler } from './errorHandlers.js';
 
 // config des variables d'environnement
 dotenv.config({ path: '../.env'});
@@ -32,6 +33,8 @@ const TTL = 10 * 60 * 1000; // 10m * 60s * 1000ms
 app.use('/auth', authRouter);
 app.use('/media', mediaRouter);
 app.use('/me', authenticate, meRouter);
+app.use(notFound); // doit être après toutes les routes
+app.use(errorHandler); // doit être après toutes les routes et après notFound
 
 // middleware pour s'authentifier
 function authenticate(req, res, next) {
@@ -61,7 +64,7 @@ async function generateTokens(userId) {
     return {accessToken, refreshToken};
 }
 
-authRouter.post('/register', validate({body: registerSchema}), async (req, res) => {
+authRouter.post('/register', validate({body: registerSchema}), async (req, res, next) => {
     const {email, password} = req.body;
 
     try {
@@ -72,12 +75,11 @@ authRouter.post('/register', validate({body: registerSchema}), async (req, res) 
         const user = email.split("@")[0];
         res.status(201).json({message: `bienvenue sur notre site ${user}`});
     } catch (err) {
-        console.error(err);
-        return res.status(500).json({error: "erreur serveur lors de l'inscription"});
+        return next(err); // le middleware d'erreur centralisé journalise et répond
     }   
 });
 
-authRouter.post('/login', validate({ body: loginSchema }), async (req, res) => {
+authRouter.post('/login', validate({ body: loginSchema }), async (req, res, next) => {
     const {email, password} = req.body;
     
     // const cleanEmail = email.trim().toLowerCase();
@@ -89,12 +91,11 @@ authRouter.post('/login', validate({ body: loginSchema }), async (req, res) => {
         const {accessToken, refreshToken} = await generateTokens(userId);
         res.status(200).json({accessToken, refreshToken, message: msg});
     } catch (err) {
-        console.error(err);
-        return res.status(500).json({error: "erreur serveur lors de la connexion"});
+        return next(err); // le middleware d'erreur centralisé journalise et répond
     }
 });
 
-authRouter.post('/refresh', async (req, res) => {
+authRouter.post('/refresh', async (req, res, next) => {
     // le refresh token est attendu dans le body 
     const parsed = refreshSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
@@ -120,12 +121,11 @@ authRouter.post('/refresh', async (req, res) => {
         const tokens = await generateTokens(payload.userId);
         res.status(200).json(tokens);
     } catch (err) {
-        console.error(err);
-        return res.status(500).json({error: 'erreur serveur lors du refresh'});
+        return next(err); // le middleware d'erreur centralisé journalise et répond
     }
 });
 
-authRouter.post('/logout', validate({ body: refreshSchema }), async (req, res) => {
+authRouter.post('/logout', validate({ body: refreshSchema }), async (req, res, next) => {
     const {refreshToken} = req.body;
 
     // sans signature valide, on ne fait pas confiance au userId du token
@@ -145,12 +145,11 @@ authRouter.post('/logout', validate({ body: refreshSchema }), async (req, res) =
         // 204 dans tous les cas : ce refresh token n'est plus utilisable (idempotent)
         res.status(204).end();
     } catch (err) {
-        console.error(err);
-        return res.status(500).json({error: 'erreur serveur lors de la déconnexion'});
+        return next(err); // le middleware d'erreur centralisé journalise et répond
     }
 });
 
-mediaRouter.get('/search', validate({ query: searchSchema }), async (req, res) => {
+mediaRouter.get('/search', validate({ query: searchSchema }), async (req, res, next) => {
     const start = performance.now();
     try {
         const {q} = req.query;
@@ -176,8 +175,7 @@ mediaRouter.get('/search', validate({ query: searchSchema }), async (req, res) =
         console.log(`Temps de réponse sans cache : ${performance.now() - start} ms`);
         res.json(media);
     } catch (err) {
-        console.error(err);
-        res.status(500).json({error: 'Erreur lors de la recherche de media'});
+        return next(err); // le middleware d'erreur centralisé journalise et répond
     }
 });
 
