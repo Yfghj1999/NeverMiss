@@ -38,7 +38,7 @@ et gérer une liste personnelle de favoris notés et commentés.
 
 | Couche | Technologies |
 |---|---|
-| Frontend | Vue 3, Vue Router, Pinia, Vite, Vitest |
+| Frontend | Vue 3, Vue Router, Pinia, Vite |
 | Backend | Node.js, Express, jsonwebtoken, bcrypt, Zod, Vitest + Supertest |
 | Base de données | SQLite via Prisma 7 |
 | Documentation | OpenAPI 3.1 (`backend/openapi.yaml`), page générée par Redocly |
@@ -63,7 +63,6 @@ frontend/
   src/views/          pages (accueil, connexion, recherche, favoris)
   src/components/     MediaCard, FavoriteModal
   src/stores/auth.js  session et renouvellement des tokens
-  src/__tests__/      tests unitaires du frontend
 ```
 
 ### Parcours d'une requête dans le backend
@@ -152,7 +151,6 @@ La documentation de l'API est sur http://localhost:3000/docs.
 | `backend` | `npm test` | tests du backend (base SQLite dédiée aux tests) |
 | `backend` | `npm run test:coverage` | tests + rapport de couverture (échoue sous 50 %, rapport HTML dans `backend/coverage/`) |
 | `backend` | `npm run docs:lint` | vérifie que `openapi.yaml` est valide |
-| `frontend` | `npx vitest run` | tests du frontend |
 | `frontend` | `npm run lint` | lint (ESLint + oxlint) |
 
 ## Après un `git pull`
@@ -177,7 +175,11 @@ La documentation de l'API est sur http://localhost:3000/docs.
 La CI (GitHub Actions) vérifie à chaque push : les migrations sur une base vierge,
 les tests du backend et leur couverture (au moins 50 % des lignes, instructions, fonctions
 et branches), la validité de la documentation, un appel réel à chaque routeur
-de l'API, puis le lint, les tests et le build du frontend.
+de l'API, puis le lint et le build du frontend.
+
+Les tests sont volontairement limités à l'essentiel : authentification, isolation des favoris
+entre utilisateurs, fusion des sources et indice de confiance, comportement en cas de panne
+d'une source. Le frontend n'a pas de tests (lint + build seulement).
 Le résumé de la couverture s'affiche en haut de la page de chaque run, et le rapport HTML
 complet se télécharge dans la section « Artifacts » (`coverage-backend`).
 

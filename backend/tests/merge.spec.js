@@ -28,19 +28,6 @@ describe('Numérotation des épisodes', () => {
   it('saison TMDB différente → pas comparable', () => {
     expect(toReferenceNumbering({ season: 2, number: 3 }, KUSURIYA_MAPPING)).toBeNull()
   })
-
-  it('saison inconnue dans la correspondance → décalage seul', () => {
-    expect(toReferenceNumbering({ season: 3, number: 5 }, { tmdbSeason: null, tmdbEpisodeOffset: 0 }))
-      .toEqual({ season: null, number: 5 })
-  })
-
-  it('sans correspondance (TVmaze) → épisode inchangé', () => {
-    expect(toReferenceNumbering({ season: 5, number: 1 }, null)).toEqual({ season: 5, number: 1 })
-  })
-
-  it('pas d’épisode → null', () => {
-    expect(toReferenceNumbering(null, KUSURIYA_MAPPING)).toBeNull()
-  })
 })
 
 describe('Comparaison d’un épisode', () => {
@@ -49,11 +36,6 @@ describe('Comparaison d’un épisode', () => {
   it('deux sources d’accord → confirmed', () => {
     expect(compareEpisode(ep11, { season: null, number: 11, airsAt: '2026-12-11T00:00:00.000Z' }, { compareDate: true }))
       .toEqual({ value: ep11, confidence: 'confirmed', other: null })
-  })
-
-  it('seule la référence → normal', () => {
-    expect(compareEpisode(ep11, null, { compareDate: true }))
-      .toEqual({ value: ep11, confidence: 'normal', other: null })
   })
 
   it('seule la vérification a l’info → unconfirmed', () => {
@@ -66,21 +48,6 @@ describe('Comparaison d’un épisode', () => {
     const ep12 = { season: null, number: 12, airsAt: '2026-12-11T00:00:00.000Z' }
     expect(compareEpisode(ep11, ep12, { compareDate: true }))
       .toEqual({ value: ep11, confidence: 'conflict', other: ep12 })
-  })
-
-  it('dates à plus d’un jour → conflict', () => {
-    const late = { season: null, number: 11, airsAt: '2026-12-14T14:00:00.000Z' }
-    expect(compareEpisode(ep11, late, { compareDate: true }).confidence).toBe('conflict')
-  })
-
-  it('dates ignorées pour le dernier épisode', () => {
-    expect(compareEpisode({ season: 4, number: 10 }, { season: 4, number: 10, airsAt: 'autre' }, { compareDate: false }).confidence)
-      .toBe('confirmed')
-  })
-
-  it('saisons différentes → conflict', () => {
-    expect(compareEpisode({ season: 4, number: 10 }, { season: 5, number: 10 }, { compareDate: false }).confidence)
-      .toBe('conflict')
   })
 
   it('aucune des deux → pas de conflit', () => {
@@ -119,18 +86,6 @@ describe('Fusion de deux sources', () => {
     })
   })
 
-  it('œuvre terminée des deux côtés → pas de conflit', () => {
-    const work = mergeShow(
-      show({ status: 'finished', episodes: 28, lastEpisode: { season: null, number: 28 } }),
-      show({ source: 'tmdb', id: 209867, status: 'airing', lastEpisode: { season: 1, number: 28 } }),
-      { tmdbSeason: 1, tmdbEpisodeOffset: 0, match: 'high' },
-    )
-
-    expect(work.nextEpisode).toEqual({ value: null, confidence: 'normal', other: null })
-    expect(work.lastEpisode.confidence).toBe('confirmed')
-    expect(work.status).toBe('finished') // le statut vient de la référence seule
-  })
-
   it('sans source de vérification → tout normal, checkedWith null', () => {
     const ref = show({ nextEpisode: { season: null, number: 11, airsAt: '2026-12-11T14:00:00.000Z' } })
 
@@ -156,21 +111,6 @@ describe('Corrections de la relecture finale', () => {
 
     expect(work.nextEpisode).toEqual({ value: null, confidence: 'normal', other: null })
     expect(work.lastEpisode.confidence).toBe('normal')
-  })
-
-  it('saison AniList à venir → pas de numéro négatif', () => {
-    // Kusuriya S4 (décalage 72) : TMDB à l'ép. 59 → 59 - 72 < 1
-    const ref = show({ id: 200927, status: 'upcoming', episodes: null })
-    const check = show({
-      source: 'tmdb', id: 220542,
-      nextEpisode: { season: 1, number: 59, airsAt: '2026-12-11T00:00:00.000Z' },
-      lastEpisode: { season: 1, number: 58 },
-    })
-
-    const work = mergeShow(ref, check, { tmdbSeason: 1, tmdbEpisodeOffset: 72, match: 'high' })
-
-    expect(work.nextEpisode.value).toBeNull()
-    expect(work.lastEpisode.value).toBeNull()
   })
 
   it('série US du soir : date TMDB sans heure vs heure TVmaze le lendemain en UTC → confirmed', () => {

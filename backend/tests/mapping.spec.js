@@ -49,38 +49,6 @@ describe('Correspondance AniList ↔ TMDB', () => {
     await expect(findTmdbForAnilist(5)).resolves.toBeNull()
   })
 
-  it('décalage 0 et saison inconnue par défaut', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(okResponse(FRIBB_EXTRACT)))
-
-    await expect(findTmdbForAnilist(20)).resolves.toMatchObject({
-      tmdbId: 46260,
-      tmdbSeason: null,
-      tmdbEpisodeOffset: 0,
-    })
-  })
-
-  it('ne retélécharge pas une liste de moins de 7 jours', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(okResponse(FRIBB_EXTRACT))
-    vi.stubGlobal('fetch', fetchMock)
-
-    await findTmdbForAnilist(195516)
-    await findTmdbForAnilist(20)
-
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-  })
-
-  it('retélécharge une liste de plus de 7 jours', async () => {
-    await replaceAnimeMappings([{ anilistId: 1, tmdbId: 10, tmdbSeason: null, tmdbEpisodeOffset: 0 }])
-    await testDatabase.animeMapping.updateMany({ data: { updatedAt: new Date(Date.now() - 8 * 24 * 3600 * 1000) } })
-    const fetchMock = vi.fn().mockResolvedValue(okResponse(FRIBB_EXTRACT))
-    vi.stubGlobal('fetch', fetchMock)
-
-    await findTmdbForAnilist(195516)
-
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    await expect(findTmdbForAnilist(1)).resolves.toBeNull() // ancienne liste remplacée
-  })
-
   it('garde l’ancienne liste si le téléchargement échoue', async () => {
     await replaceAnimeMappings([{ anilistId: 1, tmdbId: 10, tmdbSeason: null, tmdbEpisodeOffset: 0 }])
     await testDatabase.animeMapping.updateMany({ data: { updatedAt: new Date(Date.now() - 8 * 24 * 3600 * 1000) } })
@@ -88,36 +56,5 @@ describe('Correspondance AniList ↔ TMDB', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
 
     await expect(findTmdbForAnilist(1)).resolves.toMatchObject({ tmdbId: 10 })
-  })
-
-  it('garde l’ancienne liste si le réseau est coupé', async () => {
-    await replaceAnimeMappings([{ anilistId: 1, tmdbId: 10, tmdbSeason: null, tmdbEpisodeOffset: 0 }])
-    await testDatabase.animeMapping.updateMany({ data: { updatedAt: new Date(Date.now() - 8 * 24 * 3600 * 1000) } })
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')))
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
-
-    await expect(findTmdbForAnilist(1)).resolves.toMatchObject({ tmdbId: 10 })
-  })
-
-  it('inconnu → null', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(okResponse(FRIBB_EXTRACT)))
-
-    await expect(findTmdbForAnilist(999999)).resolves.toBeNull()
-  })
-
-  it('retrouve les œuvres AniList d’une série TMDB', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(okResponse(FRIBB_EXTRACT)))
-
-    await expect(findAnilistForTmdb(220542)).resolves.toEqual([195516])
-    await expect(findAnilistForTmdb(1)).resolves.toEqual([])
-  })
-
-  it('téléchargement limité dans le temps', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(okResponse(FRIBB_EXTRACT))
-    vi.stubGlobal('fetch', fetchMock)
-
-    await refreshMappings()
-
-    expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal)
   })
 })

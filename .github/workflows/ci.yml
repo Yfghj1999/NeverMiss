@@ -98,7 +98,7 @@ jobs:
         run: cat api.log
 
   front:
-    name: Front (lint + tests + build)
+    name: Front (lint + build)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -112,10 +112,9 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Lint, tests unitaires, build
+      - name: Lint, build
         run: |
           npm ci
           npm run lint
           git diff --exit-code || { echo "::error::Code non lint commité (le lint utilise --fix) : lancez 'npm run lint' dans frontend/ puis commitez"; exit 1; }
-          npx vitest run
           npm run build

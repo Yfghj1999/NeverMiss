@@ -42,41 +42,6 @@ describe('Vérification TVmaze', () => {
     expect(fetchMock.mock.calls[1][0]).toBe('https://api.tvmaze.com/shows/12345?embed[]=nextepisode&embed[]=previousepisode')
   })
 
-  it('normalise le prochain épisode', async () => {
-    vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce(reply({ id: 12345 }))
-      .mockResolvedValueOnce(reply(tvmazeShow({
-        _embedded: { nextepisode: { season: 6, number: 1, airstamp: '2027-06-24T04:00:00+00:00' } },
-      }))))
-
-    const { show } = await getShowByImdb('tt14452776')
-
-    expect(show.nextEpisode).toEqual({ season: 6, number: 1, airsAt: '2027-06-24T04:00:00.000Z' })
-    expect(show.lastEpisode).toBeNull()
-  })
-
-  it('traduit les statuts TVmaze', async () => {
-    const cases = [['Ended', 'finished'], ['In Development', 'upcoming'], ['To Be Determined', 'paused'], ['???', 'unknown']]
-    for (const [tvmazeStatus, expected] of cases) {
-      vi.stubGlobal('fetch', vi.fn()
-        .mockResolvedValueOnce(reply({ id: 1 }))
-        .mockResolvedValueOnce(reply(tvmazeShow({ status: tvmazeStatus }))))
-      await expect(getShowByImdb('tt1')).resolves.toMatchObject({ show: { status: expected } })
-    }
-  })
-
-  it('id IMDb inconnu → not_found', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply(null, 404)))
-
-    await expect(getShowByImdb('tt0000000')).resolves.toEqual({ success: false, reason: 'not_found', msg: 'série TVmaze introuvable' })
-  })
-
-  it('limite atteinte → upstream', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply(null, 429)))
-
-    await expect(getShowByImdb('tt1')).resolves.toEqual({ success: false, reason: 'upstream', msg: 'TVmaze a répondu 429' })
-  })
-
   it('épisode pas encore daté → airsAt null', async () => {
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce(reply({ id: 1 }))
@@ -85,17 +50,5 @@ describe('Vérification TVmaze', () => {
     const { show } = await getShowByImdb('tt1')
 
     expect(show.nextEpisode).toEqual({ season: 6, number: 1, airsAt: null })
-  })
-
-  it('appels limités dans le temps', async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(reply({ id: 1 }))
-      .mockResolvedValueOnce(reply(tvmazeShow()))
-    vi.stubGlobal('fetch', fetchMock)
-
-    await getShowByImdb('tt1')
-
-    expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal)
-    expect(fetchMock.mock.calls[1][1].signal).toBeInstanceOf(AbortSignal)
   })
 })

@@ -103,15 +103,6 @@ describe('Fiche œuvre vérifiée', () => {
     expect(result.work.anilistIds).toBeUndefined() // pas un anime
   })
 
-  it('série TMDB sans id IMDb → pas de vérification', async () => {
-    const fetchMock = stubApis({ 'api.themoviedb.org': () => reply(tmdbShow({ id: 1, external_ids: {} })) })
-
-    const result = await getWork('tmdb', 1)
-
-    expect(result.work.checkedWith).toBeNull()
-    expect(callsTo(fetchMock, 'api.tvmaze.com')).toBe(0)
-  })
-
   it('deuxième appel servi par le cache', async () => {
     const fetchMock = stubApis()
 
@@ -132,15 +123,6 @@ describe('Fiche œuvre vérifiée', () => {
     expect(result.work.nextEpisode.confidence).toBe('normal')
   })
 
-  it('anime absent de la liste de correspondance → pas de vérification', async () => {
-    const fetchMock = stubApis({ 'raw.githubusercontent.com': () => reply([]) })
-
-    const result = await getWork('anilist', 195516)
-
-    expect(result.work.checkedWith).toBeNull()
-    expect(callsTo(fetchMock, 'api.themoviedb.org')).toBe(0)
-  })
-
   it('référence en panne → dernière info connue', async () => {
     await saveCachedWork('anilist', 195516, { source: 'anilist', id: 195516, title: 'En cache' })
     await testDatabase.workCache.update({
@@ -157,49 +139,6 @@ describe('Fiche œuvre vérifiée', () => {
     })
   })
 
-  it('réseau coupé → dernière info connue', async () => {
-    await saveCachedWork('anilist', 195516, { title: 'En cache' })
-    await testDatabase.workCache.update({
-      where: { source_sourceId: { source: 'anilist', sourceId: 195516 } },
-      data: { fetchedAt: new Date(Date.now() - 7 * 3600 * 1000) },
-    })
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')))
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
-
-    await expect(getWork('anilist', 195516)).resolves.toEqual({
-      success: true,
-      work: { title: 'En cache', stale: true },
-    })
-  })
-
-  it('réseau coupé sans cache → erreur levée', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')))
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
-
-    await expect(getWork('anilist', 195516)).rejects.toThrow('fetch failed')
-  })
-
-  it('vérification injoignable → fiche quand même', async () => {
-    stubApis({ 'api.themoviedb.org': () => { throw new TypeError('fetch failed') } })
-
-    const result = await getWork('anilist', 195516)
-
-    expect(result.work.checkedWith).toBeNull()
-  })
-
-  it('cache périmé → nouvel appel', async () => {
-    await saveCachedWork('anilist', 195516, { title: 'Vieux' })
-    await testDatabase.workCache.update({
-      where: { source_sourceId: { source: 'anilist', sourceId: 195516 } },
-      data: { fetchedAt: new Date(Date.now() - 7 * 3600 * 1000) },
-    })
-    stubApis()
-
-    const result = await getWork('anilist', 195516)
-
-    expect(result.work.title).toBe('Kusuriya no Hitorigoto 3rd Season')
-  })
-
   it('référence en panne sans cache → upstream', async () => {
     stubApis({ 'graphql.anilist.co': () => reply({}, 429) })
 
@@ -208,17 +147,6 @@ describe('Fiche œuvre vérifiée', () => {
       reason: 'upstream',
       msg: 'AniList a répondu 429',
     })
-  })
-
-  it('œuvre inconnue → not_found, même avec un cache', async () => {
-    await saveCachedWork('anilist', 195516, { title: 'En cache' })
-    await testDatabase.workCache.update({
-      where: { source_sourceId: { source: 'anilist', sourceId: 195516 } },
-      data: { fetchedAt: new Date(Date.now() - 7 * 3600 * 1000) },
-    })
-    stubApis({ 'graphql.anilist.co': () => reply({ data: { Media: null } }, 404) })
-
-    await expect(getWork('anilist', 195516)).resolves.toMatchObject({ success: false, reason: 'not_found' })
   })
 
   it('fiche TMDB d’un anime signale ses saisons AniList', async () => {

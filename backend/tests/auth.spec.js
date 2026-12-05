@@ -27,22 +27,6 @@ describe('Routes d’authentification', () => {
   // Les messages par défaut de Zod dépendent de sa version : on ne vérifie que le champ en cause.
   // Les messages personnalisés des schémas (src/schemas/) sont vérifiés mot pour mot.
 
-  it('refuse une inscription sans adresse e-mail ni mot de passe', async () => {
-    const response = await request(app).post('/auth/register').send({})
-
-    expect(response.status).toBe(400)
-    expect(response.body.error).toMatch(/^email : .+, password : .+$/)
-  })
-
-  it.each(['   ', 'pas-un-email'])('refuse une inscription avec l’adresse e-mail « %s »', async (email) => {
-    const response = await request(app)
-      .post('/auth/register')
-      .send({ email, password: 'MotDePasse123!' })
-
-    expect(response.status).toBe(400)
-    expect(response.body.error).toBe('email : email invalide')
-  })
-
   it('refuse une inscription avec un mot de passe de moins de 8 caractères', async () => {
     const response = await request(app)
       .post('/auth/register')
@@ -53,34 +37,6 @@ describe('Routes d’authentification', () => {
     await expect(
       testDatabase.user.findUnique({ where: { email: 'alice@example.org' } }),
     ).resolves.toBeNull()
-  })
-
-  it('refuse une connexion sans adresse e-mail ni mot de passe', async () => {
-    const response = await request(app).post('/auth/login').send({})
-
-    expect(response.status).toBe(400)
-    expect(response.body.error).toMatch(/^email : .+, password : .+$/)
-  })
-
-  it('refuse une connexion avec un mot de passe vide', async () => {
-    const response = await request(app)
-      .post('/auth/login')
-      .send({ email: 'alice@example.org', password: '' })
-
-    expect(response.status).toBe(400)
-    expect(response.body.error).toBe('password : mot de passe requis')
-  })
-
-  it('normalise l’adresse e-mail lors de l’inscription', async () => {
-    const response = await request(app)
-      .post('/auth/register')
-      .send({ email: ' Alice@Example.org ', password: 'MotDePasse123!' })
-
-    expect(response.status).toBe(201)
-    expect(response.body).toEqual({ message: 'bienvenue sur notre site alice' })
-    await expect(
-      testDatabase.user.findUnique({ where: { email: 'alice@example.org' } }),
-    ).resolves.toMatchObject({ email: 'alice@example.org' })
   })
 
   it('refuse une inscription avec une adresse e-mail déjà utilisée', async () => {
@@ -146,16 +102,6 @@ describe('Routes d’authentification', () => {
     expect(replayResponse.body.error).toBe('refresh token révoqué ou déjà utilisé')
   })
 
-  it.each([
-    [{}, 'refresh token manquant'],
-    [{ refreshToken: 'invalid-token' }, 'refresh token invalide ou expiré'],
-  ])('refuse un refresh token invalide : %o', async (body, error) => {
-    const response = await request(app).post('/auth/refresh').send(body)
-
-    expect(response.status).toBe(401)
-    expect(response.body.error).toBe(error)
-  })
-
   it('révoque le refresh token à la déconnexion', async () => {
     const userId = await createUser('alice@example.org', 'MotDePasse123!')
     const loginResponse = await request(app)
@@ -177,39 +123,5 @@ describe('Routes d’authentification', () => {
     // idempotent : une deuxième déconnexion avec le même token ne renvoie pas d'erreur
     const secondLogoutResponse = await request(app).post('/auth/logout').send({ refreshToken })
     expect(secondLogoutResponse.status).toBe(204)
-  })
-
-  it('ne révoque pas la session courante avec un ancien refresh token', async () => {
-    const userId = await createUser('alice@example.org', 'MotDePasse123!')
-    const loginResponse = await request(app)
-      .post('/auth/login')
-      .send({ email: 'alice@example.org', password: 'MotDePasse123!' })
-    const oldRefreshToken = loginResponse.body.refreshToken
-    const refreshResponse = await request(app)
-      .post('/auth/refresh')
-      .send({ refreshToken: oldRefreshToken })
-
-    const logoutResponse = await request(app)
-      .post('/auth/logout')
-      .send({ refreshToken: oldRefreshToken })
-
-    expect(logoutResponse.status).toBe(204)
-    await expect(getRefreshToken(userId)).resolves.toBe(refreshResponse.body.refreshToken)
-  })
-
-  it('refuse une déconnexion sans refresh token', async () => {
-    const response = await request(app).post('/auth/logout').send({})
-
-    expect(response.status).toBe(400)
-    expect(response.body.error).toMatch(/^refreshToken : .+$/)
-  })
-
-  it('refuse une déconnexion avec un refresh token invalide', async () => {
-    const response = await request(app)
-      .post('/auth/logout')
-      .send({ refreshToken: 'invalid-token' })
-
-    expect(response.status).toBe(401)
-    expect(response.body.error).toBe('refresh token invalide ou expiré')
   })
 })

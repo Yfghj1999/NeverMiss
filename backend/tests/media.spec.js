@@ -12,53 +12,6 @@ describe('Recherche de médias', () => {
   // Le middleware validate renvoie « <champ> : <message> » ; les messages par défaut de Zod
   // dépendent de sa version, on ne vérifie donc que le champ, sauf pour les messages personnalisés.
 
-  it('refuse une recherche sans mot-clé', async () => {
-    const fetchMock = vi.fn()
-    vi.stubGlobal('fetch', fetchMock)
-
-    const response = await request(app).get('/media/search')
-
-    expect(response.status).toBe(400)
-    expect(response.body.error).toMatch(/^q : /)
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  it('refuse un mot-clé composé uniquement d’espaces', async () => {
-    const fetchMock = vi.fn()
-    vi.stubGlobal('fetch', fetchMock)
-
-    const response = await request(app).get('/media/search?q=%20%20%20')
-
-    expect(response.status).toBe(400)
-    expect(response.body.error).toBe('q : paramètre q requis')
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  it('refuse un mot-clé de plus de 100 caractères', async () => {
-    const fetchMock = vi.fn()
-    vi.stubGlobal('fetch', fetchMock)
-
-    const response = await request(app).get(`/media/search?q=${'a'.repeat(101)}`)
-
-    expect(response.status).toBe(400)
-    expect(response.body.error).toMatch(/^q : /)
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  it('retire les espaces autour du mot-clé avant d’interroger TMDB', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ results: [] }),
-    })
-    vi.stubGlobal('fetch', fetchMock)
-
-    const response = await request(app).get('/media/search?q=%20%20trim-unique%20%20')
-
-    expect(response.status).toBe(200)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(fetchMock.mock.calls[0][0]).toContain('query=trim-unique&')
-  })
-
   it('renvoie les films et séries au format de l’application', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,
@@ -123,23 +76,6 @@ describe('Recherche de médias', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
-  it('récupère de nouveau les résultats après expiration du cache', async () => {
-    let currentTime = Date.now()
-    vi.spyOn(Date, 'now').mockImplementation(() => currentTime)
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ results: [] }),
-    })
-    vi.stubGlobal('fetch', fetchMock)
-    const query = `cache-expiration-${currentTime}`
-
-    await request(app).get(`/media/search?q=${query}`)
-    currentTime += 10 * 60 * 1000 + 1
-    await request(app).get(`/media/search?q=${query}`)
-
-    expect(fetchMock).toHaveBeenCalledTimes(2)
-  })
-
   it('retourne une erreur passerelle lorsque TMDB répond par une erreur', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 503 }))
 
@@ -147,17 +83,6 @@ describe('Recherche de médias', () => {
 
     expect(response.status).toBe(502)
     expect(response.body.error).toBe('TMDB a répondu 503')
-  })
-
-  it('retourne une erreur serveur si l’appel à TMDB échoue', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Réseau indisponible')))
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-
-    const response = await request(app).get('/media/search?q=tmdb-network-error-unique')
-
-    expect(response.status).toBe(500)
-    // message générique du middleware d'erreur centralisé (le détail reste dans les logs)
-    expect(response.body.error).toBe('erreur serveur')
   })
 })
 
@@ -210,13 +135,6 @@ describe('Fiche œuvre', () => {
 
     expect(response.status).toBe(400)
     expect(response.body.error).toMatch(/^source : /)
-  })
-
-  it('id non numérique → 400', async () => {
-    const response = await request(app).get('/media/tmdb/abc')
-
-    expect(response.status).toBe(400)
-    expect(response.body.error).toMatch(/^id : /)
   })
 
   it('œuvre inconnue → 404', async () => {

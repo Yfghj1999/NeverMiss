@@ -9,9 +9,7 @@ architecture sont décrites dans le [README principal](../README.md).
 |---|---|
 | `npm run dev` | serveur de développement sur http://localhost:5173 (`/api/*` redirigé vers l'API sur le port 3000) |
 | `npm run build` | build de production dans `dist/` |
-| `npx vitest run` | tests unitaires (Vitest + Vue Test Utils) |
 | `npm run lint` | lint (oxlint + ESLint) |
-| `npm run test:e2e` | test de bout en bout Playwright (première fois : `npx playwright install`) |
 
 ## Organisation de `src/`
 
@@ -22,4 +20,3 @@ architecture sont décrites dans le [README principal](../README.md).
 | `stores/auth.js` | session : tokens, connexion, renouvellement automatique (`authFetch`) |
 | `router/` | routes et garde des pages protégées |
 | `assets/main.css` | styles globaux et variables de couleurs |
-| `__tests__/` | tests unitaires |
