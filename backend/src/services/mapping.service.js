@@ -9,7 +9,7 @@ const MAX_AGE = 7 * 24 * 60 * 60 * 1000; // 7 jours en ms
 
 // Télécharge la liste et remplace la table. Ne garde que les anime reliés à une SÉRIE TMDB.
 export async function refreshMappings() {
-    const response = await fetch(FRIBB_URL);
+    const response = await fetch(FRIBB_URL, { signal: AbortSignal.timeout(30000) }); // 7,5 Mo : 30 s max
     if (!response.ok) return { success: false, msg: `liste Fribb : réponse ${response.status}` };
     const list = await response.json();
     const rows = list

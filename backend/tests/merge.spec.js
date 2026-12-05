@@ -121,7 +121,7 @@ describe('Fusion de deux sources', () => {
 
   it('œuvre terminée des deux côtés → pas de conflit', () => {
     const work = mergeShow(
-      show({ status: 'finished', lastEpisode: { season: null, number: 28 } }),
+      show({ status: 'finished', episodes: 28, lastEpisode: { season: null, number: 28 } }),
       show({ source: 'tmdb', id: 209867, status: 'airing', lastEpisode: { season: 1, number: 28 } }),
       { tmdbSeason: 1, tmdbEpisodeOffset: 0, match: 'high' },
     )
@@ -139,5 +139,54 @@ describe('Fusion de deux sources', () => {
     expect(work.nextEpisode.confidence).toBe('normal')
     expect(work.lastEpisode).toEqual({ value: null, confidence: 'normal', other: null })
     expect(work.checkedWith).toBeNull()
+  })
+})
+
+describe('Corrections de la relecture finale', () => {
+  it('saison AniList terminée partageant une saison TMDB → pas de faux épisode à venir', () => {
+    // Kusuriya S1 (24 ép., décalage 0) alors que TMDB S1 en est à l'ép. 58/59 (saison 3)
+    const ref = show({ id: 161645, status: 'finished', episodes: 24, lastEpisode: { season: null, number: 24 } })
+    const check = show({
+      source: 'tmdb', id: 220542,
+      nextEpisode: { season: 1, number: 59, airsAt: '2026-12-11T00:00:00.000Z' },
+      lastEpisode: { season: 1, number: 58 },
+    })
+
+    const work = mergeShow(ref, check, { tmdbSeason: 1, tmdbEpisodeOffset: 0, match: 'high' })
+
+    expect(work.nextEpisode).toEqual({ value: null, confidence: 'normal', other: null })
+    expect(work.lastEpisode.confidence).toBe('normal')
+  })
+
+  it('saison AniList à venir → pas de numéro négatif', () => {
+    // Kusuriya S4 (décalage 72) : TMDB à l'ép. 59 → 59 - 72 < 1
+    const ref = show({ id: 200927, status: 'upcoming', episodes: null })
+    const check = show({
+      source: 'tmdb', id: 220542,
+      nextEpisode: { season: 1, number: 59, airsAt: '2026-12-11T00:00:00.000Z' },
+      lastEpisode: { season: 1, number: 58 },
+    })
+
+    const work = mergeShow(ref, check, { tmdbSeason: 1, tmdbEpisodeOffset: 72, match: 'high' })
+
+    expect(work.nextEpisode.value).toBeNull()
+    expect(work.lastEpisode.value).toBeNull()
+  })
+
+  it('série US du soir : date TMDB sans heure vs heure TVmaze le lendemain en UTC → confirmed', () => {
+    // 21 h à New York le 5/12 = 02:00 UTC le 6/12
+    expect(compareEpisode(
+      { season: 2, number: 3, airsAt: '2026-12-05T00:00:00.000Z' },
+      { season: 2, number: 3, airsAt: '2026-12-06T02:00:00.000Z' },
+      { compareDate: true },
+    ).confidence).toBe('confirmed')
+  })
+
+  it('date inconnue d’un côté → on compare seulement le numéro', () => {
+    expect(compareEpisode(
+      { season: 2, number: 3, airsAt: '2026-12-05T00:00:00.000Z' },
+      { season: 2, number: 3, airsAt: null },
+      { compareDate: true },
+    ).confidence).toBe('confirmed')
   })
 })

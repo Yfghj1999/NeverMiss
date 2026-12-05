@@ -66,6 +66,7 @@ export async function getAnime(anilistId) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ query: QUERY, variables: { id: anilistId } }),
+        signal: AbortSignal.timeout(5000), // 5 s max : une source bloquée ne bloque pas la fiche
     });
     if (response.status === 404) return { success: false, reason: 'not_found', msg: 'œuvre AniList introuvable' };
     if (!response.ok) return { success: false, reason: 'upstream', msg: `AniList a répondu ${response.status}` };

@@ -72,4 +72,22 @@ describe('Fiche série TMDB', () => {
 
     await expect(getTvShow(1)).resolves.toEqual({ success: false, reason: 'upstream', msg: 'TMDB a répondu 500' })
   })
+
+  it('date du prochain épisode vide ou absente → airsAt null, sans planter', async () => {
+    for (const air_date of ['', null]) {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply(tmdbShow({
+        next_episode_to_air: { season_number: 5, episode_number: 1, air_date },
+      }))))
+      await expect(getTvShow(1)).resolves.toMatchObject({ show: { nextEpisode: { number: 1, airsAt: null } } })
+    }
+  })
+
+  it('appel limité dans le temps', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(reply(tmdbShow()))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await getTvShow(1)
+
+    expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal)
+  })
 })

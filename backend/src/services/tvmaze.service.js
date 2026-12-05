@@ -12,6 +12,8 @@ const STATUS = {
 };
 
 const toEpisode = (e) => ({ season: e.season, number: e.number });
+const toIsoDate = (date) => (date ? new Date(date).toISOString() : null); // TVmaze : null si pas daté
+const options = () => ({ signal: AbortSignal.timeout(5000) }); // 5 s max par appel
 
 function failure(response) {
     if (response.status === 404) return { success: false, reason: 'not_found', msg: 'série TVmaze introuvable' };
@@ -20,12 +22,12 @@ function failure(response) {
 
 export async function getShowByImdb(imdbId) {
     // 1) id IMDb → id TVmaze
-    const lookup = await fetch(`${TVMAZE_URL}/lookup/shows?imdb=${encodeURIComponent(imdbId)}`);
+    const lookup = await fetch(`${TVMAZE_URL}/lookup/shows?imdb=${encodeURIComponent(imdbId)}`, options());
     if (!lookup.ok) return failure(lookup);
     const { id } = await lookup.json();
 
     // 2) fiche avec le prochain et le dernier épisode intégrés
-    const res = await fetch(`${TVMAZE_URL}/shows/${id}?embed[]=nextepisode&embed[]=previousepisode`);
+    const res = await fetch(`${TVMAZE_URL}/shows/${id}?embed[]=nextepisode&embed[]=previousepisode`, options());
     if (!res.ok) return failure(res);
     const s = await res.json();
     const next = s._embedded?.nextepisode;
@@ -39,7 +41,7 @@ export async function getShowByImdb(imdbId) {
             poster: s.image?.medium ?? null,
             status: STATUS[s.status] ?? 'unknown',
             episodes: null,
-            nextEpisode: next ? { ...toEpisode(next), airsAt: new Date(next.airstamp).toISOString() } : null,
+            nextEpisode: next ? { ...toEpisode(next), airsAt: toIsoDate(next.airstamp) } : null,
             lastEpisode: last ? toEpisode(last) : null,
             sequels: [],
             externalIds: { imdb: s.externals?.imdb ?? undefined },

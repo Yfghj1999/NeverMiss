@@ -111,4 +111,13 @@ describe('Correspondance AniList ↔ TMDB', () => {
     await expect(findAnilistForTmdb(220542)).resolves.toEqual([195516])
     await expect(findAnilistForTmdb(1)).resolves.toEqual([])
   })
+
+  it('téléchargement limité dans le temps', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(okResponse(FRIBB_EXTRACT))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await refreshMappings()
+
+    expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal)
+  })
 })

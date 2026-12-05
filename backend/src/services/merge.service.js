@@ -9,24 +9,32 @@
 //   unconfirmed : seule la vérification a l'info → on la prend, « à confirmer »
 //   conflict    : désaccord → on garde la référence, l'autre valeur est dans `other`
 
-const ONE_DAY = 24 * 60 * 60 * 1000;
+// 36 h : TMDB donne une date locale sans heure (lue à minuit UTC), alors qu'une série US diffusée
+// à 21 h à New York sort le lendemain à 02:00 UTC chez TVmaze (26 h d'écart, mais même épisode)
+const DATE_TOLERANCE = 36 * 60 * 60 * 1000;
 
 // Épisode TMDB d'un anime → numérotation AniList (une saison AniList = une œuvre).
 // Ex. Kusuriya S3 : TMDB S1 ép. 59, décalage 48 → ép. 11 AniList.
-// Renvoie null si l'épisode est dans une autre saison TMDB (pas comparable).
+// Renvoie null si l'épisode n'appartient pas à cette saison AniList (pas comparable) :
+//   - autre saison TMDB ;
+//   - numéro converti < 1 ou > nombre d'épisodes de la saison AniList. Ex. Kusuriya S1 (24 ép.)
+//     et S3 partagent la saison 1 TMDB : l'ép. 59 TMDB appartient à S3, pas à S1.
 // Sans correspondance (vérification TVmaze), l'épisode est déjà dans la bonne numérotation.
-export function toReferenceNumbering(episode, mapping) {
+export function toReferenceNumbering(episode, mapping, maxEpisodes = null) {
     if (!episode) return null;
     if (!mapping) return episode;
     if (mapping.tmdbSeason !== null && episode.season !== mapping.tmdbSeason) return null;
-    return { ...episode, season: null, number: episode.number - mapping.tmdbEpisodeOffset };
+    const number = episode.number - mapping.tmdbEpisodeOffset;
+    if (number < 1 || (maxEpisodes && number > maxEpisodes)) return null;
+    return { ...episode, season: null, number };
 }
 
 function sameEpisode(a, b, compareDate) {
     if (a.number !== b.number) return false;
     if (a.season !== null && b.season !== null && a.season !== b.season) return false;
-    // ±1 jour : AniList donne l'heure de diffusion au Japon, TMDB une date sans heure
-    if (compareDate && Math.abs(new Date(a.airsAt) - new Date(b.airsAt)) > ONE_DAY) return false;
+    // Dates comparées seulement si les deux sont connues (un épisode peut ne pas être daté)
+    if (compareDate && a.airsAt && b.airsAt
+        && Math.abs(new Date(a.airsAt) - new Date(b.airsAt)) > DATE_TOLERANCE) return false;
     return true;
 }
 
@@ -42,7 +50,7 @@ export function compareEpisode(ref, check, { compareDate }) {
 // une saison AniList « terminée » et une série TMDB « en cours » ne se contredisent pas),
 // les épisodes sont comparés.
 export function mergeShow(ref, check, mapping) {
-    const convert = (episode) => (check ? toReferenceNumbering(episode, mapping) : null);
+    const convert = (episode) => (check ? toReferenceNumbering(episode, mapping, ref.episodes) : null);
     return {
         source: ref.source,
         id: ref.id,

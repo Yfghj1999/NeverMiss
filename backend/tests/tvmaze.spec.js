@@ -76,4 +76,26 @@ describe('Vérification TVmaze', () => {
 
     await expect(getShowByImdb('tt1')).resolves.toEqual({ success: false, reason: 'upstream', msg: 'TVmaze a répondu 429' })
   })
+
+  it('épisode pas encore daté → airsAt null', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(reply({ id: 1 }))
+      .mockResolvedValueOnce(reply(tvmazeShow({ _embedded: { nextepisode: { season: 6, number: 1, airstamp: null } } }))))
+
+    const { show } = await getShowByImdb('tt1')
+
+    expect(show.nextEpisode).toEqual({ season: 6, number: 1, airsAt: null })
+  })
+
+  it('appels limités dans le temps', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(reply({ id: 1 }))
+      .mockResolvedValueOnce(reply(tvmazeShow()))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await getShowByImdb('tt1')
+
+    expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal)
+    expect(fetchMock.mock.calls[1][1].signal).toBeInstanceOf(AbortSignal)
+  })
 })

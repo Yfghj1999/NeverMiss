@@ -114,4 +114,13 @@ describe('Service AniList', () => {
       msg: 'AniList a répondu 429',
     })
   })
+
+  it('appel limité dans le temps', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(anilistReply(media()))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await getAnime(195516)
+
+    expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal)
+  })
 })

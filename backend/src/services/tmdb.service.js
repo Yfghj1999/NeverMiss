@@ -56,11 +56,15 @@ const TV_STATUS = {
 
 // Épisode TMDB → { season, number, ... } ; la date TMDB n'a pas d'heure (minuit UTC)
 const toEpisode = (e) => ({ season: e.season_number, number: e.episode_number });
+// Date absente ou vide (épisode pas encore daté) → null plutôt qu'une date invalide ou 1970
+const toIsoDate = (date) => (date ? new Date(date).toISOString() : null);
+const TIMEOUT = 5000; // une source qui ne répond pas ne bloque pas la fiche plus de 5 s
 
 export async function getTvShow(tmdbId) {
     const params = new URLSearchParams({ language: 'fr-FR', append_to_response: 'external_ids' });
     const res = await fetch(`https://api.themoviedb.org/3/tv/${tmdbId}?${params}`, {
-        headers: {Authorization: `Bearer ${process.env.API_READ_ACCESS_TOKEN}`}
+        headers: {Authorization: `Bearer ${process.env.API_READ_ACCESS_TOKEN}`},
+        signal: AbortSignal.timeout(TIMEOUT),
     });
     if (res.status === 404) return { success: false, reason: 'not_found', msg: 'série TMDB introuvable' };
     if (!res.ok) return { success: false, reason: 'upstream', msg: `TMDB a répondu ${res.status}` };
@@ -77,7 +81,7 @@ export async function getTvShow(tmdbId) {
             status: TV_STATUS[s.status] ?? 'unknown',
             episodes: s.number_of_episodes ?? null,
             // pas de résumé pour l'épisode à venir : pas de spoiler
-            nextEpisode: next ? { ...toEpisode(next), airsAt: new Date(next.air_date).toISOString() } : null,
+            nextEpisode: next ? { ...toEpisode(next), airsAt: toIsoDate(next.air_date) } : null,
             lastEpisode: last ? { ...toEpisode(last), overview: last.overview } : null,
             sequels: [],
             externalIds: { imdb: s.external_ids?.imdb_id ?? undefined },
