@@ -33,7 +33,7 @@ function isJustAdded(film) {
 
 // une œuvre = sa source + son id dans la source (un id TMDB et un id AniList peuvent être égaux)
 function keyOf(film) {
-  return `${film.source}-${film.id}`
+  return `${film.source}-${film.type}-${film.id}`
 }
 
 function isFavorite(film) {
@@ -50,7 +50,7 @@ async function loadFavorites() {
     }
     if (!res.ok) return    // pas bloquant : la recherche marche quand même
     const entries = await res.json()
-    favoriteKeys.value = new Set(entries.map((e) => `${e.source}-${e.sourceId}`))
+    favoriteKeys.value = new Set(entries.map((e) => `${e.source}-${e.type}-${e.sourceId}`))
   } catch {
     // pas bloquant non plus : au pire, les boutons ne sont pas grisés
   }

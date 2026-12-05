@@ -11,7 +11,7 @@
 ## Global Constraints
 
 - Statuts (API) : `watching` (En cours), `waiting` (À suivre), `watched` (Déjà vu).
-- Une entrée par utilisateur et par œuvre : unique `(userId, source, sourceId)`.
+- Une entrée par utilisateur et par œuvre : unique `(userId, source, type, sourceId)` (TMDB numérote films et séries séparément).
 - `source = 'anilist'` ⇔ `type = 'anime'` ; `source = 'tmdb'` ⇔ `type ∈ {movie, tv}`.
 - Note 0-5 (0 = pas de note), commentaire ≤ 280 caractères (règles actuelles des favoris).
 - **Tests minimum** : pas de test front ; au back, l'isolation entre utilisateurs, le doublon (409), le filtre par statut, la modification de la progression.
@@ -43,7 +43,7 @@ model Entry {
   comment          String   @default("")
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
-  @@unique([userId, source, sourceId])
+  @@unique([userId, source, type, sourceId])
 }
 ```
 (`User.favorite` devient `User.entries`.)
@@ -99,6 +99,6 @@ Toutes protégées par `authenticate` (401 sans token), comme aujourd'hui.
 **Files :** `frontend/src/views/FavoritesView.vue` → `frontend/src/views/WatchedView.vue`, `frontend/src/router/index.js`, `frontend/src/App.vue`, `frontend/src/views/SearchView.vue`, `README.md`.
 
 - [ ] **Step 1 :** « Déjà vu » : liste `GET /api/me/entries?status=watched`, modification et suppression via `/api/me/entries/:id` ; route `/deja-vu` (nom `watched`), `/favorites` redirige ; lien de navigation « Déjà vu ».
-- [ ] **Step 2 :** recherche : clé `` `${source}-${id}` `` ; les entrées de l'utilisateur (tous statuts) grisent le bouton « Dans mes listes » ; « + Déjà vu » ouvre la modale (note, commentaire) puis `POST /api/me/entries` avec `{source, sourceId: id, type, title, poster, status: 'watched', rating, comment}` — pour les anime aussi.
+- [ ] **Step 2 :** recherche : clé `` `${source}-${type}-${id}` `` ; les entrées de l'utilisateur (tous statuts) grisent le bouton « Dans mes listes » ; « + Déjà vu » ouvre la modale (note, commentaire) puis `POST /api/me/entries` avec `{source, sourceId: id, type, title, poster, status: 'watched', rating, comment}` — pour les anime aussi.
 - [ ] **Step 3 :** `npm run lint && npm run build` → OK, `git diff --exit-code` après le lint ; vérification à la main (compte démo : Déjà vu affiche les anciens favoris ; ajouter un anime depuis la recherche).
 - [ ] **Step 4 :** README (fonctionnalités, structure, routes) ; `git commit -m "FEAT(listes): page Déjà vu et ajout d'anime depuis la recherche"`

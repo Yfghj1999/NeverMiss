@@ -126,4 +126,16 @@ describe('Routes des entrées de liste', () => {
 
     expect(response.status).toBe(400)
   })
+
+  it('accepte un film et une série qui ont le même id TMDB', async () => {
+    // TMDB numérote films et séries séparément : film 550 et série 550 sont deux œuvres
+    const app = createEntriesApp(userId)
+    await request(app).post('/me/entries').send({ ...INCEPTION, sourceId: 550 })
+
+    const response = await request(app)
+      .post('/me/entries')
+      .send({ source: 'tmdb', sourceId: 550, type: 'tv', title: 'Une série', status: 'watched' })
+
+    expect(response.status).toBe(201)
+  })
 })
