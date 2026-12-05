@@ -13,6 +13,10 @@ et les suivre dans des listes personnelles : En cours, À suivre, Déjà vu (ave
   séries sur TMDB + TVmaze, avec un indice de confiance par info (cache en base de 6 h)
 - Listes (`/me/entries`) : une entrée par œuvre suivie, avec son statut (En cours, À suivre, Déjà vu),
   la progression (dernier épisode vu), une note sur 5 et un commentaire ; page « Déjà vu » dans le front
+- Onglet « En cours » (`GET /me/watching`) : où j'en suis, épisodes sortis à voir, date du prochain
+  épisode avec son indice de confiance ; « ✓ ép. N » en un clic, rattrapage en tapant le numéro,
+  résumé du dernier épisode vu (`GET /media/:source/:id/episodes/:number`, TMDB en français sinon en anglais).
+  Bouton « Je regarde » dans la recherche
 - Pages protégées : redirection vers la connexion si la session a expiré
 
 ## Architecture
@@ -61,7 +65,7 @@ backend/
   tests/              tests du backend (Vitest + Supertest)
   openapi.yaml        documentation de l'API
 frontend/
-  src/views/          pages (accueil, connexion, recherche, Déjà vu)
+  src/views/          pages (accueil, connexion, recherche, En cours, Déjà vu)
   src/components/     MediaCard, FavoriteModal
   src/stores/auth.js  session et renouvellement des tokens
 ```
@@ -170,6 +174,7 @@ La documentation de l'API est sur http://localhost:3000/docs.
 | `TMDB a répondu 401` | `API_READ_ACCESS_TOKEN` absent ou invalide dans `.env` |
 | L'API ne démarre pas sur le port 3000 | `PORT` vide dans `.env` : le mettre à `3000` (le proxy Vite vise ce port) |
 | `EADDRINUSE` | Le port est déjà utilisé : arrêter l'autre serveur ou changer `PORT` |
+| Tests : `Cannot read properties of undefined (reading 'config')` sur chaque fichier (Windows) | Terminal ouvert dans `c:\…` en minuscule : `cd C:\…ackend` (C majuscule) puis relancer |
 
 ## Tests et qualité
 

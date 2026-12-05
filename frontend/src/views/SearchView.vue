@@ -13,8 +13,8 @@ const searched = ref(false)
 const loading = ref(false)
 const error = ref('')
 const favoriteKeys = ref(new Set())
-// œuvres ajoutées à l'instant : le bouton affiche "✓ Ajouté !" pendant 2 s
-const justAdded = ref(new Set())
+// œuvres ajoutées à l'instant (clé → statut choisi) : le bouton cliqué affiche "✓ Ajouté !" pendant 2 s
+const justAdded = ref(new Map())
 const selectedFilm = ref(null)   // œuvre affichée dans la modale (null = modale fermée)
 const modalError = ref('')       // erreur API affichée DANS la modale
 
@@ -27,8 +27,8 @@ function closeModal() {
   selectedFilm.value = null
 }
 
-function isJustAdded(film) {
-  return justAdded.value.has(keyOf(film))
+function isJustAdded(film, status) {
+  return justAdded.value.get(keyOf(film)) === status
 }
 
 // une œuvre = sa source + son id dans la source (un id TMDB et un id AniList peuvent être égaux)
@@ -82,49 +82,59 @@ async function search() {
   }
 }
 
-// appelée par l'événement "submit" de la modale
+// Envoie une nouvelle entrée de liste. Erreur API → exception (message à afficher).
+// 409 (déjà dans les listes) : rien n'est ajouté, on grise le bouton sans confirmation.
+async function postEntry(film, fields) {
+  const res = await auth.authFetch('/api/me/entries', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      source: film.source,
+      sourceId: film.id,
+      type: film.type,
+      title: film.title,
+      poster: film.poster,
+      ...fields,
+    }),
+  })
+  if (res.status === 401) {
+    auth.logout()
+    router.push({ name: 'auth', query: { redirect: '/search' } })
+    return
+  }
+  if (!res.ok && res.status !== 409) {
+    const data = await res.json().catch(() => null)
+    throw new Error(data?.error ?? `Erreur ${res.status}`)
+  }
+  const key = keyOf(film)
+  favoriteKeys.value.add(key)
+  if (res.status === 409) return
+  justAdded.value.set(key, fields.status)
+  setTimeout(() => justAdded.value.delete(key), 2000)
+}
+
+// « + Déjà vu » : appelée par l'événement "submit" de la modale (note, commentaire)
 async function addFavorite({ rating, comment }) {
-  const film = selectedFilm.value
   modalError.value = ''
   try {
-    const res = await auth.authFetch('/api/me/entries', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        source: film.source,
-        sourceId: film.id,
-        type: film.type,
-        status: 'watched',   // ajout depuis la recherche = Déjà vu (En cours / À suivre : étapes 5 et 6)
-        title: film.title,
-        poster: film.poster,
-        rating,
-        comment,
-      }),
-    })
-    if (res.status === 401) {
-      closeModal()
-      auth.logout()
-      router.push({ name: 'auth', query: { redirect: '/search' } })
-      return
-    }
-    if (res.status === 409) {
-      // déjà en favori : rien n'a été ajouté, on grise sans confirmation
-      closeModal()
-      favoriteKeys.value.add(keyOf(film))
-      return
-    }
-    if (!res.ok) {
-      const data = await res.json().catch(() => null)
-      throw new Error(data?.error ?? `Erreur ${res.status}`)
-    }
-    // succès : on ferme, on grise, et "✓ Ajouté !" s'affiche pendant 2 s
+    await postEntry(selectedFilm.value, { status: 'watched', rating, comment })
     closeModal()
-    const key = keyOf(film)
-    favoriteKeys.value.add(key)
-    justAdded.value.add(key)
-    setTimeout(() => justAdded.value.delete(key), 2000)
   } catch (e) {
     modalError.value = e.message   // la modale reste ouverte : l'utilisateur peut réessayer
+  }
+}
+
+// « Je regarde » : en un clic, à l'ép. 0 ; on rattrape ensuite depuis l'onglet En cours
+async function addWatching(film) {
+  error.value = ''
+  try {
+    await postEntry(film, {
+      status: 'watching',
+      progressEpisode: 0,
+      ...(film.type === 'tv' && { progressSeason: 1 }),
+    })
+  } catch (e) {
+    error.value = e.message
   }
 }
 
@@ -157,24 +167,29 @@ async function addFavorite({ rating, comment }) {
       </template>
 
       <template #actions>
-        <!-- anime (AniList) : lien vers sa fiche vérifiée -->
-        <a
-          v-if="film.source === 'anilist'"
-          class="sheet-link"
-          :href="`/api/media/anilist/${film.id}`"
-          target="_blank"
-        >
-          Voir la fiche
-        </a>
-        <button
-          v-if="auth.isLoggedIn"
-          class="fav-button"
-          :class="{ 'just-added': isJustAdded(film) }"
-          :disabled="isFavorite(film)"
-          @click="openModal(film)"
-        >
-          {{ isJustAdded(film) ? '✓ Ajouté !' : isFavorite(film) ? 'Dans mes listes' : '+ Déjà vu' }}
-        </button>
+        <template v-if="auth.isLoggedIn">
+          <span v-if="isFavorite(film) && !justAdded.has(keyOf(film))" class="in-lists">Dans mes listes</span>
+          <template v-else>
+            <!-- séries et anime : à suivre épisode par épisode dans l'onglet En cours -->
+            <button
+              v-if="film.type !== 'movie'"
+              class="fav-button"
+              :class="{ 'just-added': isJustAdded(film, 'watching') }"
+              :disabled="isFavorite(film)"
+              @click="addWatching(film)"
+            >
+              {{ isJustAdded(film, 'watching') ? '✓ Ajouté !' : 'Je regarde' }}
+            </button>
+            <button
+              class="fav-button"
+              :class="{ 'just-added': isJustAdded(film, 'watched') }"
+              :disabled="isFavorite(film)"
+              @click="openModal(film)"
+            >
+              {{ isJustAdded(film, 'watched') ? '✓ Ajouté !' : '+ Déjà vu' }}
+            </button>
+          </template>
+        </template>
       </template>
     </MediaCard>
   </ul>
@@ -213,11 +228,13 @@ async function addFavorite({ rating, comment }) {
   font-weight: 600;
 }
 
-/* ---- Bouton favori (taille et position gérées par .actions dans MediaCard) ---- */
-.sheet-link {
-  display: block;
-  text-align: center;
+/* ---- Boutons d'ajout (taille et position gérées par .actions dans MediaCard) ---- */
+.in-lists {
+  flex: 1;
   padding: 0.4em;
+  text-align: center;
+  background: var(--disabled);
+  color: var(--text-muted);
 }
 
 .fav-button:disabled {

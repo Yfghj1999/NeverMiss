@@ -16,6 +16,7 @@ async function logout() {
     <RouterLink to="/" class="logo">NeverMiss</RouterLink>
 
     <nav class="links">
+      <RouterLink v-if="auth.isLoggedIn" to="/en-cours">En cours</RouterLink>
       <RouterLink to="/search">Recherche</RouterLink>
       <template v-if="auth.isLoggedIn">
         <RouterLink to="/deja-vu">Déjà vu</RouterLink>
