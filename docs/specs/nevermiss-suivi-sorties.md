@@ -2,7 +2,7 @@
 
 > Projet personnel (ex-SeenFlix, renommé NeverMiss le 05/12/2026, Edouard seul sur le projet).
 > Brouillon issu des discussions du 02/12 et du 05/12/2026.
-> Rien n'est codé. Légende : **[décidé]** = choix d'Edouard · **[proposé]** = proposition à valider · **[ouvert]** = pas encore tranché.
+> Étapes 0 à 7 codées le 05/12/2026 (état et reste à faire : §3 bis). Légende : **[décidé]** = choix d'Edouard · **[proposé]** = proposition à valider · **[ouvert]** = pas encore tranché.
 
 ## 1. Pourquoi
 
@@ -100,18 +100,73 @@ Développement directement sur `main` (décidé le 05/12) : chaque étape a ses 
 | # | Étape | Contenu | Dépend de |
 |---|---|---|---|
 | 0 | ✅ Nettoyage | déploiement auto, docs d'équipe, sujet du cours retirés ; CI gardée | — |
-| 1 | Renommage | SeenFlix → NeverMiss dans le code, les tests, `package.json`, `setup.sh` | — |
-| 2 | Socle données | client AniList + fiche série TMDB ; liste de correspondance (Fribb) stockée en base et rafraîchie ; **fiche œuvre fusionnée** avec indice de confiance ; cache en base | — |
-| 3 | Recherche unifiée | recherche sur TMDB **et** AniList ; anime affichés depuis AniList, doublons TMDB fusionnés via la correspondance | 2 |
-| 4 | Nouveau modèle de listes | une entrée par œuvre suivie : statut (En cours / À suivre / Déjà vu), progression (saison, épisode), note, commentaire ; **migration des favoris → Déjà vu** | 2 |
-| 5 | Onglet En cours | liste triée, bouton « ✓ ép. N », rattrapage en tapant le numéro, état des sorties avec confiance, **résumé du dernier épisode vu** | 3, 4 |
-| 6 | À suivre + Déjà vu | les deux onglets ; passages automatiques : fin → noter → Déjà vu, suite annoncée → proposer À suivre, diffusion commencée → En cours | 5 |
-| 7 | Rattrapage à l'ajout | « attention, la saison 3 est déjà sortie il y a un an » | 6 |
+| 1 | ✅ Renommage | SeenFlix → NeverMiss dans le code, les tests, `package.json`, `setup.sh` | — |
+| 2 | ✅ Socle données | client AniList + fiche série TMDB ; liste de correspondance (Fribb) stockée en base et rafraîchie ; **fiche œuvre fusionnée** avec indice de confiance ; cache en base | — |
+| 3 | ✅ Recherche unifiée | recherche sur TMDB **et** AniList ; anime affichés depuis AniList, doublons TMDB fusionnés via la correspondance | 2 |
+| 4 | ✅ Nouveau modèle de listes | une entrée par œuvre suivie : statut (En cours / À suivre / Déjà vu), progression (saison, épisode), note, commentaire ; **migration des favoris → Déjà vu** | 2 |
+| 5 | ✅ Onglet En cours | liste triée, bouton « ✓ ép. N », rattrapage en tapant le numéro, état des sorties avec confiance, **résumé du dernier épisode vu** | 3, 4 |
+| 6 | ✅ À suivre + Déjà vu | les deux onglets ; passages automatiques : fin → noter → Déjà vu, suite annoncée → proposer À suivre, diffusion commencée → En cours | 5 |
+| 7 | ✅ Rattrapage à l'ajout | « attention, la saison 3 est déjà sortie il y a un an » | 6 |
+
+**[décidé 05/12]** Étapes 1 à 7 terminées le 05/12/2026 : détail au §3 bis.
 
 **Plus tard** (pas planifié) :
 - **Hébergement** puis **chantier 2 — surveillance** : vérification de nuit, récap hebdo, alertes J-7 / jour J (§4) ;
 - **Chantier 3 — Découvrir** (recommandations) ;
 - pagination (annexe).
+
+## 3 bis. État au 05/12/2026 — ce qui est fait, ce qui reste
+
+Plans détaillés (avec les décisions prises en route) : `docs/superpowers/plans/2026-12-05-*.md`.
+API complète : `backend/openapi.yaml`.
+
+### Ce que fait l'app aujourd'hui
+
+| Étape | Résultat | Routes |
+|---|---|---|
+| 2 | Fiche d'une série vérifiée sur deux sources (AniList + TMDB pour les anime, TMDB + TVmaze pour le reste), indice de confiance, cache en base 6 h, dernière fiche connue si la source ne répond pas | `GET /media/:source/:id` |
+| 3 | Recherche TMDB + AniList en parallèle, doublons retirés (liste Fribb, ou titre + année) | `GET /media/search` |
+| 4 | Entrées de liste (statut, progression, note, commentaire) ; favoris migrés en Déjà vu | `/me/entries` |
+| 5 | Onglet En cours : épisodes dispo, prochain épisode daté avec confiance, « ✓ ép. N », rattrapage en tapant le numéro, résumé du dernier épisode vu (TMDB fr, sinon en) | `GET /me/watching`, `GET /media/:source/:id/episodes/:number` |
+| 6 | Onglet À suivre ; passage automatique À suivre → En cours à l'ouverture des listes ; « Terminé — noter » → Déjà vu ; suite AniList proposée en À suivre ; « Retirer » | `GET /me/waiting` |
+| 7 | Après un ajout à Déjà vu : bandeau « la suite X est déjà sortie » / « la saison N est sortie il y a… » avec « Je regarde » | champ `catchUp` de `GET /media/:source/:id` |
+
+Relecture indépendante des étapes 5 à 7 faite le 05/12 : ordre stable après un clic, anime sans
+planning (bouton gardé), note conservée en fin d'œuvre, pas d'avertissement de saison pour une
+série terminée depuis plus de 2 ans.
+
+### Décisions prises en route (à revoir si besoin)
+
+- « Je regarde » ajoute à l'ép. 0 sans demander où j'en suis : le rattrapage se fait sur la carte En cours (un clic de plus).
+- Une œuvre À suivre passe en En cours dès qu'elle a un épisode sorti à voir (ou, pour un anime, dès qu'AniList ne la dit plus « à venir »). Ça se fait au chargement des listes (GET qui modifie la base), faute de tâche de nuit.
+- Recherche : « À suivre » si la date de sortie est future ou inconnue, sinon « Je regarde » ; les films n'ont que « + Déjà vu ».
+- Résumés : pas de TVmaze en secours (anglais seulement, il n'apporte presque rien de plus que TMDB en anglais).
+- Rattrapage : seulement après « + Déjà vu » ; « Je regarde la saison N » suppose la saison d'avant vue ; seuil de 2 ans pour une série terminée.
+
+### Reste à faire tout de suite
+
+1. **Clé TMDB** dans `.env` (`API_READ_ACCESS_TOKEN`) : sans elle, pas de recherche films/séries, pas de résumés, pas d'avertissement de saison.
+2. **Tour complet dans le navigateur** (rien des étapes 5 à 7 n'a encore été vu en vrai) : recherche → Je regarde → ✓ ép. N → rattrapage → Terminé — noter → suite proposée → À suivre → Déjà vu + bandeau.
+3. **Mesurer** la proportion d'épisodes d'anime avec un résumé français sur TMDB (§2 bis, possible une fois la clé en place).
+
+### Petits défauts connus (non corrigés)
+
+- Une suite déjà dans Déjà vu affiche quand même « ✓ dans En cours » / « ✓ dans À suivre ».
+- Les œuvres « Terminé — noter » sont tout en bas d'En cours.
+- Un résumé absent (épisode sorti le jour même) reste « pas disponible » 24 h au lieu d'environ 1 h.
+- Formulaire de rattrapage : Échap ne marche que dans le champ épisode.
+- Une suite ajoutée depuis un bandeau n'a pas d'affiche (la relation AniList n'en donne pas).
+- Un anime daté seulement par l'année en cours compte comme sorti dans la recherche.
+- Seules les suites directes sont signalées (pas la suite de la suite).
+- Fiches en cache depuis avant la mise à jour (≤ 6 h) : pas de tailles ni de dates de saison.
+- L'API accepte une saison (`progressSeason`) pour un anime.
+- Déjà vu garde sa propre logique de double clic (pas `confirmClick.js`).
+- Étapes 2-3 : AniList « 200 + erreurs » traité comme introuvable ; vérification ratée mise en cache 6 h ; anime annulé sans dernier épisode ; années inconnues considérées égales dans les doublons ; erreur de base pendant le dédoublonnage → 500.
+- Au-delà d'une trentaine d'anime suivis, l'expiration simultanée des fiches peut dépasser la limite AniList (30 req/min) : l'app affiche les infos en cache et se rétablit ; requêtes groupées (`id_in`) à faire plus tard.
+
+### Outils
+
+- Tests backend sous Windows : lancer depuis `C:\…` (C majuscule). Depuis `c:\…` (terminal VS Code), chaque fichier échoue sur « Cannot read properties of undefined (reading 'config') ».
 
 ## 4. Chantier 2 — la surveillance (ce qui est déjà défini)
 
@@ -246,11 +301,11 @@ identifiants des deux bases (un même anime n'a pas le même id des deux côtés
 ## 7. Questions ouvertes (reprendre ici)
 
 1. ~~Une fiche par œuvre ou progression détaillée ?~~ → **[décidé 05/12]** progression détaillée + mise à jour en 1 clic (§2 bis).
-2. **[ouvert]** Suivre un anime terminé = surveiller **sa suite** automatiquement ?
+2. **[en partie 05/12]** Suivre un anime terminé = surveiller **sa suite** automatiquement ? Aujourd'hui : la suite est **proposée** en fin d'œuvre et à l'ajout (§3 bis) ; la surveillance automatique viendra avec le chantier 2.
 3. **[ouvert]** Jour et heure du récap hebdo.
 4. ~~TMDB seul, ou TMDB + AniList ?~~ → **[décidé 05/12]** les deux pour tout, référence AniList (anime) / TMDB (le reste), indice de confiance (§5).
 7. ~~Info « à confirmer » : alerte ou on attend ?~~ → **[décidé 05/12]** on alerte quand même, avec la mention « à confirmer » (§5).
-5. **[en partie]** Forme de l'onglet À suivre : il ne garde que ce qui n'est pas encore sorti (§2 bis) (« faut qu'on réfléchisse à comment faire »).
+5. ~~Forme de l'onglet À suivre~~ → **[fait 05/12]** il ne garde que ce qui n'est pas encore sorti ; dès qu'un épisode sort, l'œuvre passe en En cours (§3 bis).
 6. **[ouvert]** Chantier 3 : comment Découvrir choisit ses propositions (meilleures notes ? genres ?).
 
 ---
