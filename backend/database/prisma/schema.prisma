@@ -35,3 +35,25 @@ model Favorite{
 
   @@unique([userId, tmdbId, type])
 }
+// Correspondance AniList ↔ TMDB, copiée depuis la liste Fribb/anime-lists (rafraîchie tous les 7 jours).
+// Une saison d'anime sur AniList = une œuvre ; TMDB regroupe souvent plusieurs saisons :
+// tmdbSeason + tmdbEpisodeOffset permettent de convertir l'ép. N AniList en épisode TMDB.
+model AnimeMapping {
+  anilistId          Int       @id
+  tmdbId             Int
+  tmdbSeason         Int?
+  tmdbEpisodeOffset  Int       @default(0)
+  updatedAt          DateTime  @updatedAt
+
+  @@index([tmdbId])
+}
+
+// Cache des fiches œuvres fusionnées (AniList/TMDB/TVmaze), pour ménager les limites d'appels.
+model WorkCache {
+  source     String
+  sourceId   Int
+  data       String    // fiche au format JSON
+  fetchedAt  DateTime
+
+  @@id([source, sourceId])
+}

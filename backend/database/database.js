@@ -168,6 +168,79 @@ export async function updateFavorite(userId, favoriteId, data) {
 
 //endregion
 
+//region Correspondances et cache
+
+/**
+ * Remplace toute la table de correspondance AniList ↔ TMDB (dans une transaction :
+ * en cas d'erreur, l'ancienne table est conservée)
+ * @param rows [{ anilistId, tmdbId, tmdbSeason, tmdbEpisodeOffset }]
+ * @returns {Promise<void>}
+ */
+export async function replaceAnimeMappings(rows) {
+    await prisma.$transaction([
+        prisma.animeMapping.deleteMany(),
+        prisma.animeMapping.createMany({ data: rows }),
+    ]);
+}
+
+/**
+ * Correspondance TMDB d'un anime AniList
+ * @param anilistId
+ * @returns {Promise<*|null>} la ligne, ou null si l'anime n'est pas dans la liste
+ */
+export async function getAnimeMapping(anilistId) {
+    return prisma.animeMapping.findUnique({ where: { anilistId } });
+}
+
+/**
+ * Œuvres AniList (une par saison) reliées à une série TMDB
+ * @param tmdbId
+ * @returns {Promise<number[]>}
+ */
+export async function getAnilistIdsForTmdb(tmdbId) {
+    const rows = await prisma.animeMapping.findMany({ where: { tmdbId }, select: { anilistId: true } });
+    return rows.map((row) => row.anilistId);
+}
+
+/**
+ * Date de la dernière mise à jour de la table de correspondance
+ * @returns {Promise<Date|null>} null si la table est vide
+ */
+export async function getAnimeMappingsUpdatedAt() {
+    const result = await prisma.animeMapping.aggregate({ _max: { updatedAt: true } });
+    return result._max.updatedAt;
+}
+
+/**
+ * Fiche œuvre en cache
+ * @param source 'anilist' | 'tmdb'
+ * @param sourceId
+ * @returns {Promise<{data: object, fetchedAt: Date}|null>}
+ */
+export async function getCachedWork(source, sourceId) {
+    const row = await prisma.workCache.findUnique({ where: { source_sourceId: { source, sourceId } } });
+    if (!row) return null;
+    return { data: JSON.parse(row.data), fetchedAt: row.fetchedAt };
+}
+
+/**
+ * Enregistre (ou remplace) une fiche œuvre en cache, datée de maintenant
+ * @param source
+ * @param sourceId
+ * @param data
+ * @returns {Promise<void>}
+ */
+export async function saveCachedWork(source, sourceId, data) {
+    const fields = { data: JSON.stringify(data), fetchedAt: new Date() };
+    await prisma.workCache.upsert({
+        where: { source_sourceId: { source, sourceId } },
+        create: { source, sourceId, ...fields },
+        update: fields,
+    });
+}
+
+//endregion
+
 //region Fonction Bcrypt
 
 /**
