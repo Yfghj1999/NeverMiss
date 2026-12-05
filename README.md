@@ -16,7 +16,10 @@ et les suivre dans des listes personnelles : En cours, À suivre, Déjà vu (ave
 - Onglet « En cours » (`GET /me/watching`) : où j'en suis, épisodes sortis à voir, date du prochain
   épisode avec son indice de confiance ; « ✓ ép. N » en un clic, rattrapage en tapant le numéro,
   résumé du dernier épisode vu (`GET /media/:source/:id/episodes/:number`, TMDB en français sinon en anglais).
-  Bouton « Je regarde » dans la recherche
+  Bouton « Je regarde » dans la recherche (« À suivre » si l'œuvre n'est pas encore sortie)
+- Onglet « À suivre » (`GET /me/waiting`) : ce qui n'est pas encore sorti ; dès que la diffusion
+  commence, l'œuvre passe d'elle-même dans En cours. Une œuvre terminée et entièrement vue propose
+  « Terminé — noter » (→ Déjà vu), puis ses suites connues (→ À suivre)
 - Pages protégées : redirection vers la connexion si la session a expiré
 
 ## Architecture
@@ -65,7 +68,7 @@ backend/
   tests/              tests du backend (Vitest + Supertest)
   openapi.yaml        documentation de l'API
 frontend/
-  src/views/          pages (accueil, connexion, recherche, En cours, Déjà vu)
+  src/views/          pages (accueil, connexion, recherche, En cours, À suivre, Déjà vu)
   src/components/     MediaCard, FavoriteModal
   src/stores/auth.js  session et renouvellement des tokens
 ```

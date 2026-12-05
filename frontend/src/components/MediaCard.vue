@@ -1,5 +1,5 @@
 <script setup>
-const TYPE_LABELS = { movie: 'Film', tv: 'Série', anime: 'Anime' }
+import { TYPE_LABELS } from '@/labels'
 
 defineProps({
   title: { type: String, required: true },

@@ -16,12 +16,14 @@ async function logout() {
     <RouterLink to="/" class="logo">NeverMiss</RouterLink>
 
     <nav class="links">
-      <RouterLink v-if="auth.isLoggedIn" to="/en-cours">En cours</RouterLink>
-      <RouterLink to="/search">Recherche</RouterLink>
+      <!-- onglets dans l'ordre de la spec : En cours, À suivre, Déjà vu -->
       <template v-if="auth.isLoggedIn">
+        <RouterLink to="/en-cours">En cours</RouterLink>
+        <RouterLink to="/a-suivre">À suivre</RouterLink>
         <RouterLink to="/deja-vu">Déjà vu</RouterLink>
-        <button class="link-button" @click="logout">Déconnexion</button>
       </template>
+      <RouterLink to="/search">Recherche</RouterLink>
+      <button v-if="auth.isLoggedIn" class="link-button" @click="logout">Déconnexion</button>
       <RouterLink v-else to="/auth">Connexion</RouterLink>
     </nav>
   </header>

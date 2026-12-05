@@ -4,6 +4,9 @@
 import { ref, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import FavoriteModal from '@/components/FavoriteModal.vue'
+import { episodeLabel, nextEpisodeLabel, confidenceLabel } from '@/labels'
+import { useConfirmClick } from '@/confirmClick'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -21,6 +24,13 @@ const editInput = ref(null)
 // Résumés : id de l'entrée → { loading, data, error } ; openSummaries = résumés dépliés
 const summaries = ref({})
 const openSummaries = ref(new Set())
+
+// Fin d'une œuvre : entrée en cours de notation (null = modale fermée), puis proposition de suites
+const rating = ref(null)
+const modalError = ref('')
+const sequelOffer = ref(null)     // { title, sequels: [{ id, title, status, added }] }
+
+const { confirmingId, ask } = useConfirmClick()
 
 function sessionExpired() {
   auth.logout()
@@ -47,11 +57,6 @@ onMounted(load)
 
 // ---- Libellés ----
 
-// « ép. 4 » pour un anime, « S2 ép. 4 » pour une série
-function episodeLabel(season, number) {
-  return season ? `S${season} ép. ${number}` : `ép. ${number}`
-}
-
 function seenLabel({ entry, work }) {
   if (entry.type === 'anime') {
     const total = work?.episodes ? ` / ${work.episodes}` : ''
@@ -60,32 +65,13 @@ function seenLabel({ entry, work }) {
   return episodeLabel(entry.progressSeason ?? 1, entry.progressEpisode)
 }
 
-// AniList donne l'heure exacte ; TMDB seulement le jour (lu à minuit UTC : l'heure serait fausse)
-function formatDate(airsAt, withTime) {
-  const options = { weekday: 'long', day: 'numeric', month: 'short' }
-  if (withTime) Object.assign(options, { hour: '2-digit', minute: '2-digit' })
-  return new Intl.DateTimeFormat('fr-FR', options).format(new Date(airsAt))
-}
-
 function stateLabel({ entry, work, progress }) {
   if (!progress) return ''                           // film : rien à suivre
   if (!work) return 'infos indisponibles'
+  if (progress.finished) return 'terminé'
   if (progress.available > 0) return `${progress.available} dispo`
-  const next = work.nextEpisode?.value
-  if (!next) return 'à jour'
-  const when = next.airsAt ? ` · ${formatDate(next.airsAt, entry.source === 'anilist')}` : ' · pas encore daté'
-  return `à jour · ${episodeLabel(next.season, next.number)}${when}`
-}
-
-// Indice de confiance du prochain épisode (spec §5) : affiché seulement s'il y a un doute
-const CONFIDENCE_LABELS = {
-  unconfirmed: 'à confirmer',
-  conflict: 'les sources ne sont pas d’accord',
-}
-
-function confidenceLabel({ work }) {
-  if (!work?.nextEpisode?.value) return ''
-  return CONFIDENCE_LABELS[work.nextEpisode.confidence] ?? ''
+  const next = nextEpisodeLabel(entry, work)
+  return next ? `à jour · ${next}` : 'à jour'
 }
 
 // « ✓ ép. N » : s'il reste un épisode et qu'il est sorti (ou qu'on ne sait pas)
@@ -147,6 +133,89 @@ function saveEdit({ entry }) {
   saveProgress(entry, season, episode)
 }
 
+// ---- Fin d'une œuvre : noter → Déjà vu, puis proposer la suite ----
+
+const SEQUEL_STATUS = { NOT_YET_RELEASED: 'annoncée', RELEASING: 'en diffusion', FINISHED: 'sortie' }
+
+function openRating(item) {
+  modalError.value = ''
+  rating.value = item
+}
+
+// appelée par l'événement "submit" de la modale
+async function saveRating({ rating: stars, comment }) {
+  const { entry, work } = rating.value
+  modalError.value = ''
+  try {
+    const res = await auth.authFetch(`/api/me/entries/${entry.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'watched', rating: stars, comment }),
+    })
+    if (res.status === 401) {
+      rating.value = null
+      return sessionExpired()
+    }
+    if (!res.ok) {
+      const data = await res.json().catch(() => null)
+      modalError.value = data?.error ?? `Erreur ${res.status}`
+      return
+    }
+    rating.value = null
+    // AniList connaît les suites (même seulement annoncées) : on propose de les suivre
+    if (work?.sequels?.length) {
+      sequelOffer.value = { title: entry.title, sequels: work.sequels.map((s) => ({ ...s, added: false })) }
+    }
+    items.value = items.value.filter((i) => i.entry.id !== entry.id)   // partie dans Déjà vu
+  } catch (e) {
+    modalError.value = e.message     // la modale reste ouverte pour réessayer
+  }
+}
+
+// La suite part dans À suivre ; si elle est déjà sortie, elle rejoindra En cours au prochain chargement
+async function addSequel(sequel) {
+  error.value = ''
+  try {
+    const res = await auth.authFetch('/api/me/entries', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        source: 'anilist',
+        sourceId: sequel.id,
+        type: 'anime',
+        title: sequel.title,
+        status: 'waiting',           // pas d'affiche : la relation AniList n'en donne pas
+      }),
+    })
+    if (res.status === 401) return sessionExpired()
+    if (!res.ok && res.status !== 409) {           // 409 : déjà dans mes listes, c'est bon aussi
+      const data = await res.json().catch(() => null)
+      error.value = data?.error ?? `Erreur ${res.status}`
+      return
+    }
+    sequel.added = true
+  } catch (e) {
+    error.value = e.message
+  }
+}
+
+// ---- Retirer une œuvre (abandonnée) ----
+
+async function removeEntry(entry) {
+  error.value = ''
+  try {
+    const res = await auth.authFetch(`/api/me/entries/${entry.id}`, { method: 'DELETE' })
+    if (res.status === 401) return sessionExpired()
+    if (!res.ok && res.status !== 404) {
+      error.value = `Erreur ${res.status}`
+      return
+    }
+    items.value = items.value.filter((i) => i.entry.id !== entry.id)
+  } catch (e) {
+    error.value = e.message
+  }
+}
+
 // ---- Résumé du dernier épisode vu (jamais celui du suivant : pas de spoiler) ----
 
 async function toggleSummary({ entry }) {
@@ -174,6 +243,20 @@ async function toggleSummary({ entry }) {
 
   <p v-if="loading" class="info">Chargement…</p>
   <p v-if="error" class="error">{{ error }}</p>
+  <!-- après la notation d'une œuvre finie : ses suites connues -->
+  <div v-if="sequelOffer" class="offer">
+    <p>Tu as fini {{ sequelOffer.title }}. La suite existe :</p>
+    <ul>
+      <li v-for="sequel in sequelOffer.sequels" :key="sequel.id">
+        {{ sequel.title }}
+        <span v-if="SEQUEL_STATUS[sequel.status]" class="state">({{ SEQUEL_STATUS[sequel.status] }})</span>
+        <button v-if="!sequel.added" @click="addSequel(sequel)">À suivre</button>
+        <span v-else class="state">✓ dans À suivre</span>
+      </li>
+    </ul>
+    <button class="link-like" @click="sequelOffer = null">Fermer</button>
+  </div>
+
   <p v-if="!loading && !error && items.length === 0" class="info">
     Rien en cours. Ajoute une série depuis la <RouterLink to="/search">recherche</RouterLink>.
   </p>
@@ -203,7 +286,7 @@ async function toggleSummary({ entry }) {
           </button>
 
           <span class="state">{{ stateLabel(item) }}</span>
-          <span v-if="confidenceLabel(item)" class="doubt">{{ confidenceLabel(item) }}</span>
+          <span v-if="confidenceLabel(item.work)" class="doubt">{{ confidenceLabel(item.work) }}</span>
           <span v-if="item.work?.stale" class="doubt">source injoignable, infos peut-être anciennes</span>
         </div>
 
@@ -227,16 +310,33 @@ async function toggleSummary({ entry }) {
         </div>
       </div>
 
-      <button
-        v-if="canMarkNext(item)"
-        class="next"
-        :disabled="busyId === item.entry.id"
-        @click="markNext(item)"
-      >
-        ✓ {{ episodeLabel(item.progress.next.season, item.progress.next.number) }}
-      </button>
+      <div class="buttons">
+        <button v-if="item.progress?.finished" class="next" @click="openRating(item)">
+          Terminé — noter
+        </button>
+        <button
+          v-else-if="canMarkNext(item)"
+          class="next"
+          :disabled="busyId === item.entry.id"
+          @click="markNext(item)"
+        >
+          ✓ {{ episodeLabel(item.progress.next.season, item.progress.next.number) }}
+        </button>
+        <button class="link-like" @click="ask(item.entry.id, () => removeEntry(item.entry))">
+          {{ confirmingId === item.entry.id ? 'Confirmer ?' : 'Retirer' }}
+        </button>
+      </div>
     </li>
   </ul>
+
+  <FavoriteModal
+    v-if="rating"
+    :film="rating.entry"
+    submit-label="Ajouter à Déjà vu"
+    :error="modalError"
+    @submit="saveRating"
+    @close="rating = null"
+  />
 </template>
 
 <style scoped>
@@ -294,9 +394,10 @@ async function toggleSummary({ entry }) {
   margin: 0.25rem 0;
 }
 
-/* « vu : ép. 4 » et « ▸ Résumé » ont l'air de liens : on annule le style global des boutons */
+/* « vu : ép. 4 », « ▸ Résumé », « Retirer » ont l'air de liens : on annule le style global des boutons */
 .seen,
-.summary-toggle {
+.summary-toggle,
+.link-like {
   background: none;
   border: none;
   padding: 0;
@@ -335,8 +436,41 @@ async function toggleSummary({ entry }) {
   color: var(--text-muted);
 }
 
-.next {
+.buttons {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.4rem;
   flex-shrink: 0;
+}
+
+.next {
   white-space: nowrap;
+}
+
+.link-like {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+/* Bandeau de proposition de suite */
+.offer {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+}
+
+.offer ul {
+  list-style: none;
+  padding: 0;
+}
+
+.offer li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.4rem 0;
 }
 </style>

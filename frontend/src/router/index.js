@@ -28,6 +28,12 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/a-suivre',
+      name: 'waiting',
+      component: () => import('../views/WaitingView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/deja-vu',
       name: 'watched',
       component: () => import('../views/WatchedView.vue'),

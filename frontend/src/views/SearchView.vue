@@ -124,12 +124,18 @@ async function addFavorite({ rating, comment }) {
   }
 }
 
-// « Je regarde » : en un clic, à l'ép. 0 ; on rattrape ensuite depuis l'onglet En cours
-async function addWatching(film) {
+// Série ou anime pas encore sorti (date future ou inconnue) → À suivre, sinon → En cours
+function followStatus(film) {
+  const today = new Date().toISOString().slice(0, 10)
+  return !film.releaseDate || film.releaseDate > today ? 'waiting' : 'watching'
+}
+
+// « Je regarde » / « À suivre » : en un clic, à l'ép. 0 ; on rattrape ensuite depuis l'onglet En cours
+async function addFollow(film) {
   error.value = ''
   try {
     await postEntry(film, {
-      status: 'watching',
+      status: followStatus(film),
       progressEpisode: 0,
       ...(film.type === 'tv' && { progressSeason: 1 }),
     })
@@ -170,15 +176,15 @@ async function addWatching(film) {
         <template v-if="auth.isLoggedIn">
           <span v-if="isFavorite(film) && !justAdded.has(keyOf(film))" class="in-lists">Dans mes listes</span>
           <template v-else>
-            <!-- séries et anime : à suivre épisode par épisode dans l'onglet En cours -->
+            <!-- séries et anime : En cours s'ils sont sortis, À suivre sinon -->
             <button
               v-if="film.type !== 'movie'"
               class="fav-button"
-              :class="{ 'just-added': isJustAdded(film, 'watching') }"
+              :class="{ 'just-added': isJustAdded(film, followStatus(film)) }"
               :disabled="isFavorite(film)"
-              @click="addWatching(film)"
+              @click="addFollow(film)"
             >
-              {{ isJustAdded(film, 'watching') ? '✓ Ajouté !' : 'Je regarde' }}
+              {{ isJustAdded(film, followStatus(film)) ? '✓ Ajouté !' : followStatus(film) === 'waiting' ? 'À suivre' : 'Je regarde' }}
             </button>
             <button
               class="fav-button"

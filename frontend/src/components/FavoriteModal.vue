@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
+import { TYPE_LABELS } from '@/labels'
 
 // Données reçues de la page parente
 const props = defineProps({
@@ -50,7 +51,7 @@ function submit() {
           <h2>{{ film.title }}</h2>
           <p class="meta">
             <span v-if="film.releaseDate">{{ film.releaseDate.slice(0, 4) }} · </span>
-            {{ film.type === 'tv' ? 'Série' : 'Film' }}
+            {{ TYPE_LABELS[film.type] ?? film.type }}
           </p>
         </div>
       </div>
