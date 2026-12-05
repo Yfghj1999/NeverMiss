@@ -31,8 +31,14 @@ function isJustAdded(film) {
   return justAdded.value.has(keyOf(film))
 }
 
+// clé des favoris (basés sur l'id TMDB)
 function keyOf(film) {
   return `${film.type}-${film.id}`
+}
+
+// clé d'affichage : un id TMDB et un id AniList peuvent être identiques
+function cardKey(film) {
+  return `${film.source}-${film.type}-${film.id}`
 }
 
 function isFavorite(film) {
@@ -143,7 +149,7 @@ async function addFavorite({ rating, comment }) {
   <ul class="media-grid">
     <MediaCard
       v-for="film in results"
-      :key="keyOf(film)"
+      :key="cardKey(film)"
       :title="film.title"
       :poster="film.poster"
       :type="film.type"
@@ -154,8 +160,17 @@ async function addFavorite({ rating, comment }) {
       </template>
 
       <template #actions>
+        <!-- anime (AniList) : pas encore de favori (le modèle de listes arrive à l'étape 4) -->
+        <a
+          v-if="film.source === 'anilist'"
+          class="sheet-link"
+          :href="`/api/media/anilist/${film.id}`"
+          target="_blank"
+        >
+          Voir la fiche
+        </a>
         <button
-          v-if="auth.isLoggedIn"
+          v-else-if="auth.isLoggedIn"
           class="fav-button"
           :class="{ 'just-added': isJustAdded(film) }"
           :disabled="isFavorite(film)"
@@ -202,6 +217,12 @@ async function addFavorite({ rating, comment }) {
 }
 
 /* ---- Bouton favori (taille et position gérées par .actions dans MediaCard) ---- */
+.sheet-link {
+  display: block;
+  text-align: center;
+  padding: 0.4em;
+}
+
 .fav-button:disabled {
   background: var(--disabled);
   border-color: var(--disabled);

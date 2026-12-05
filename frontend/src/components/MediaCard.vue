@@ -1,8 +1,10 @@
 <script setup>
+const TYPE_LABELS = { movie: 'Film', tv: 'Série', anime: 'Anime' }
+
 defineProps({
   title: { type: String, required: true },
   poster: { type: String, default: null },   // null = pas d'affiche
-  type: { type: String, required: true },    // 'movie' | 'tv'
+  type: { type: String, required: true },    // 'movie' | 'tv' | 'anime'
   year: { type: String, default: '' },       // vide = année inconnue
 })
 </script>
@@ -19,7 +21,7 @@ defineProps({
     <h3 class="title" :title="title">{{ title }}</h3>
     <p class="meta">
       <span v-if="year">{{ year }} · </span>
-      {{ type === 'tv' ? 'Série' : 'Film' }}
+      {{ TYPE_LABELS[type] ?? type }}
     </p>
 
     <!-- trou n°2 (slot par défaut) : contenu en plus (étoiles, commentaire) -->
