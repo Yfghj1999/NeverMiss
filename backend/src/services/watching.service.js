@@ -45,12 +45,16 @@ function seriesProgress(s, p, work) {
  * Progression d'une entrée En cours
  * @param entry { type, progressSeason, progressEpisode }
  * @param work fiche fusionnée (GET /media/:source/:id), ou null si indisponible
- * @returns {{available: number|null, next: {season: number|null, number: number}|null}|null} null pour un film
+ * @returns {{available: number|null, next: {season: number|null, number: number}|null, finished: boolean}|null} null pour un film
  */
 export function computeProgress(entry, work) {
     if (entry.type === 'movie') return null;
-    if (entry.type === 'anime') return animeProgress(entry.progressEpisode, work);
-    return seriesProgress(entry.progressSeason ?? 1, entry.progressEpisode, work);
+    const progress = entry.type === 'anime'
+        ? animeProgress(entry.progressEpisode, work)
+        : seriesProgress(entry.progressSeason ?? 1, entry.progressEpisode, work);
+    // Terminé : l'œuvre est finie (rien à venir) et plus rien de sorti n'est à voir → l'app propose
+    // de la noter. Fiche indisponible → available null → jamais « terminé » sur une info absente.
+    return { ...progress, finished: work?.status === 'finished' && progress.available === 0 };
 }
 
 const hasToWatch = (item) => (item.progress?.available ?? 0) > 0;
@@ -88,17 +92,36 @@ async function loadWork(entry) {
     }
 }
 
+// Fiches chargées en parallèle (en cache 6 h : le plus souvent, aucun appel externe)
+async function loadItems(entries) {
+    return Promise.all(entries.map(async (entry) => {
+        const work = await loadWork(entry);
+        return { entry, work, progress: computeProgress(entry, work) };
+    }));
+}
+
+/**
+ * Liste À suivre d'un utilisateur, triée par date du prochain épisode.
+ * Passage automatique : une entrée qui a démarré (des épisodes sortis à voir) passe en En cours,
+ * en gardant sa progression. C'est l'utilisateur qui l'avait mise à suivre : ce n'est pas un ajout.
+ * Appelée aussi par getWatching : pas de tâche de nuit tant que l'app n'est pas hébergée,
+ * les listes sont mises à jour quand on les ouvre.
+ * @param userId
+ * @returns {Promise<{entry, work, progress}[]>} les entrées encore à suivre
+ */
+export async function getWaiting(userId) {
+    const items = await loadItems(await db.getEntriesByUserId(userId, 'waiting'));
+    const started = items.filter((item) => item.progress?.available > 0);
+    await Promise.all(started.map((item) => db.updateEntry(userId, item.entry.id, { status: 'watching' })));
+    return sortWatching(items.filter((item) => !started.includes(item)));
+}
+
 /**
  * Liste En cours d'un utilisateur, triée, avec fiche et progression
  * @param userId
  * @returns {Promise<{entry, work, progress}[]>}
  */
 export async function getWatching(userId) {
-    const entries = await db.getEntriesByUserId(userId, 'watching');
-    // fiches chargées en parallèle (en cache 6 h : le plus souvent, aucun appel externe)
-    const items = await Promise.all(entries.map(async (entry) => {
-        const work = await loadWork(entry);
-        return { entry, work, progress: computeProgress(entry, work) };
-    }));
-    return sortWatching(items);
+    await getWaiting(userId); // d'abord : ce qui vient de démarrer rejoint En cours
+    return sortWatching(await loadItems(await db.getEntriesByUserId(userId, 'watching')));
 }

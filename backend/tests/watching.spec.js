@@ -7,7 +7,8 @@ import { createUser, createEntry } from '../database/database.js'
 import { testDatabase } from '../database/test-client.js'
 
 // Fiche fusionnée minimale (format de GET /media/:source/:id)
-const work = ({ last, next = null, episodes = null, seasons = null }) => ({
+const work = ({ last, next = null, episodes = null, seasons = null, status = 'airing' }) => ({
+  status,
   episodes,
   seasons,
   lastEpisode: { value: last, confidence: 'normal', other: null },
@@ -20,7 +21,7 @@ describe('Progression En cours', () => {
   it('anime : compte les épisodes sortis non vus', () => {
     const progress = computeProgress(anime(4), work({ last: { season: null, number: 7 } }))
 
-    expect(progress).toEqual({ available: 3, next: { season: null, number: 5 } })
+    expect(progress).toEqual({ available: 3, next: { season: null, number: 5 }, finished: false })
   })
 
   it('anime à jour : rien à voir', () => {
@@ -36,7 +37,14 @@ describe('Progression En cours', () => {
 
     const progress = computeProgress(entry, work({ last: { season: 2, number: 3 }, seasons }))
 
-    expect(progress).toEqual({ available: 3, next: { season: 2, number: 1 } })
+    expect(progress).toEqual({ available: 3, next: { season: 2, number: 1 }, finished: false })
+  })
+
+  it('fin d’œuvre : terminé seulement si tout est vu', () => {
+    const finishedShow = work({ last: { season: null, number: 12 }, episodes: 12, status: 'finished' })
+
+    expect(computeProgress(anime(12), finishedShow).finished).toBe(true)
+    expect(computeProgress(anime(10), finishedShow).finished).toBe(false)
   })
 
   it('trie : à voir d’abord, puis par date du prochain épisode', () => {
@@ -56,7 +64,24 @@ describe('Progression En cours', () => {
   })
 })
 
-describe('Route GET /me/watching', () => {
+// AniList simulé : la fiche dépend de l'id demandé dans la requête GraphQL
+function stubAnilist(mediaById) {
+  vi.stubGlobal('fetch', vi.fn(async (url, options) => {
+    if (url.includes('raw.githubusercontent.com')) return { ok: true, status: 200, json: async () => [] }
+    if (url.includes('graphql.anilist.co')) {
+      const { variables } = JSON.parse(options.body)
+      return { ok: true, status: 200, json: async () => ({ data: { Media: mediaById[variables.id] } }) }
+    }
+    throw new Error(`URL non simulée : ${url}`)
+  }))
+}
+
+const anilistMedia = (id, status, nextAiringEpisode) => ({
+  id, idMal: null, title: { romaji: `Anime ${id}`, english: null }, coverImage: { large: null },
+  status, episodes: 12, nextAiringEpisode, relations: { edges: [] },
+})
+
+describe('Routes GET /me/watching et /me/waiting', () => {
   let userId
 
   beforeEach(async () => {
@@ -89,5 +114,26 @@ describe('Route GET /me/watching', () => {
     expect(response.body).toHaveLength(1)
     expect(response.body[0].work).toBeNull()
     expect(response.body[0].progress.next).toEqual({ season: null, number: 11 })
+  })
+
+  it('une suite À suivre passe en En cours quand elle démarre', async () => {
+    const waiting = { type: 'anime', source: 'anilist', status: 'waiting', progressEpisode: 0 }
+    const started = await createEntry(userId, { ...waiting, sourceId: 1, title: 'Suite sortie' })
+    await createEntry(userId, { ...waiting, sourceId: 2, title: 'Suite annoncée' })
+    stubAnilist({
+      1: anilistMedia(1, 'RELEASING', { episode: 2, airingAt: 1796997600 }), // l'ép. 1 est sorti
+      2: anilistMedia(2, 'NOT_YET_RELEASED', null),
+    })
+    const app = express()
+    app.use((req, res, next) => { req.user = { id: userId }; next() })
+    app.use('/me', meRouter)
+
+    const watching = await request(app).get('/me/watching')
+    const stillWaiting = await request(app).get('/me/waiting')
+
+    expect(watching.body.map((i) => i.entry.title)).toEqual(['Suite sortie'])
+    expect(stillWaiting.body.map((i) => i.entry.title)).toEqual(['Suite annoncée'])
+    const row = await testDatabase.entry.findUnique({ where: { id: started.id } })
+    expect(row.status).toBe('watching')
   })
 })

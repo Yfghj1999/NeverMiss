@@ -1,6 +1,6 @@
 import express from 'express';
 import * as entriesService from '../services/entries.service.js';
-import { getWatching } from '../services/watching.service.js';
+import { getWatching, getWaiting } from '../services/watching.service.js';
 import { validate } from '../middlewares/validate.js';
 import { entrySchema, entryIdSchema, entryUpdateSchema, entryListSchema } from '../schemas/entry.schemas.js';
 
@@ -30,6 +30,15 @@ meRouter.get('/entries', validate({ query: entryListSchema }), async (req, res, 
 meRouter.get('/watching', async (req, res, next) => {
     try {
         return res.json(await getWatching(req.user.id));
+    } catch (err) {
+        return next(err);
+    }
+});
+
+// Onglet À suivre : entrées « waiting » pas encore sorties (celles qui ont démarré passent en En cours)
+meRouter.get('/waiting', async (req, res, next) => {
+    try {
+        return res.json(await getWaiting(req.user.id));
     } catch (err) {
         return next(err);
     }
