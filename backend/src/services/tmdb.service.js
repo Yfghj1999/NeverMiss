@@ -93,7 +93,11 @@ export async function getTvShow(tmdbId) {
             // d'une saison à la suivante dans l'onglet En cours
             seasons: (s.seasons ?? [])
                 .filter((season) => season.season_number > 0)
-                .map((season) => ({ number: season.season_number, episodes: season.episode_count })),
+                .map((season) => ({
+                    number: season.season_number,
+                    episodes: season.episode_count,
+                    airDate: season.air_date || null, // début de la saison (rattrapage à l'ajout)
+                })),
             sequels: [],
             externalIds: { imdb: s.external_ids?.imdb_id ?? undefined },
         },

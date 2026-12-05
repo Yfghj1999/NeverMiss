@@ -2,6 +2,7 @@ import express from 'express';
 import { searchAll } from '../services/search.service.js';
 import { getWork } from '../services/works.service.js';
 import { getEpisodeSummary } from '../services/episodes.service.js';
+import { computeCatchUp } from '../services/catchup.service.js';
 import { validate } from '../middlewares/validate.js';
 import { searchSchema, workParamsSchema, episodeParamsSchema, episodeQuerySchema } from '../schemas/media.schemas.js';
 
@@ -23,7 +24,8 @@ mediaRouter.get('/:source/:id', validate({ params: workParamsSchema }), async (r
     try {
         const { source, id } = req.params;
         const result = await getWork(source, id);
-        if (result.success) return res.json(result.work);
+        // catchUp calculé à chaque appel : « déjà sorti » dépend de la date du jour, pas du cache
+        if (result.success) return res.json({ ...result.work, catchUp: computeCatchUp(result.work) });
         const status = result.reason === 'not_found' ? 404 : 502;
         return res.status(status).json({ error: result.msg });
     } catch (err) {

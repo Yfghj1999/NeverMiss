@@ -845,6 +845,7 @@ components:
             properties:
               number: { type: integer, example: 1 }
               episodes: { type: integer, example: 10 }
+              airDate: { type: [string, 'null'], example: '2025-06-25', description: Début de la saison }
         nextEpisode:
           $ref: '#/components/schemas/EpisodeInfo'
         lastEpisode:
@@ -872,9 +873,35 @@ components:
           type: array
           items: { type: integer }
           description: Fiche TMDB d'un anime seulement — ses œuvres AniList (une par saison)
+        catchUp:
+          type: array
+          description: |
+            Ce qui est déjà sorti après cette œuvre (rattrapage à l'ajout) : suites AniList sorties
+            ou en diffusion, dernière saison TMDB commencée (sauf la saison 1). Calculé à chaque appel.
+          items:
+            $ref: '#/components/schemas/CatchUpNotice'
         stale:
           type: boolean
           description: Présent quand la source ne répondait pas et que la dernière fiche connue est renvoyée
+
+    CatchUpNotice:
+      oneOf:
+        - type: object
+          description: Suite d'un anime déjà sortie
+          required: [kind, id, title, status]
+          properties:
+            kind: { type: string, enum: [sequel] }
+            id: { type: integer, description: Identifiant AniList de la suite }
+            title: { type: string }
+            status: { type: string, enum: [RELEASING, FINISHED] }
+            startYear: { type: [integer, 'null'] }
+        - type: object
+          description: Dernière saison d'une série déjà commencée
+          required: [kind, number, airDate]
+          properties:
+            kind: { type: string, enum: [season] }
+            number: { type: integer, example: 3 }
+            airDate: { type: string, example: '2025-06-25' }
 
     EpisodeSummary:
       type: object
