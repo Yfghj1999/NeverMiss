@@ -57,4 +57,28 @@ describe('Correspondance AniList ↔ TMDB', () => {
 
     await expect(findTmdbForAnilist(1)).resolves.toMatchObject({ tmdbId: 10 })
   })
+
+  it('un téléchargement raté n’est pas retenté à chaque appel', async () => {
+    vi.resetModules() // état du module (dernier échec) remis à zéro
+    const { findAnilistForTmdb: find } = await import('../src/services/mapping.service.js')
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 503 })
+    vi.stubGlobal('fetch', fetchMock)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    await find(1)
+    await find(2)
+    await find(3)
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('une liste périmée est rafraîchie sans faire attendre', async () => {
+    vi.resetModules()
+    const { findTmdbForAnilist: find } = await import('../src/services/mapping.service.js')
+    await replaceAnimeMappings([{ anilistId: 1, tmdbId: 10, tmdbSeason: null, tmdbEpisodeOffset: 0 }])
+    await testDatabase.animeMapping.updateMany({ data: { updatedAt: new Date(Date.now() - 8 * 24 * 3600 * 1000) } })
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {}))) // GitHub ne répond jamais
+
+    await expect(find(1)).resolves.toMatchObject({ tmdbId: 10 })
+  })
 })

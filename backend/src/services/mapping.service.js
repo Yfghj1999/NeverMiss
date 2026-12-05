@@ -24,16 +24,35 @@ export async function refreshMappings() {
     return { success: true, count: rows.length };
 }
 
-// Rafraîchit la table si elle est vide ou trop vieille. Un échec n'est jamais bloquant.
+const RETRY_DELAY = 10 * 60 * 1000; // après un échec, on ne retente pas avant 10 min
+let refreshing = null;  // téléchargement en cours, partagé par tous les appels
+let lastFailure = 0;    // date du dernier échec (ms)
+
+// Lance (ou rejoint) le téléchargement. Ne lève jamais d'erreur.
+function startRefresh() {
+    refreshing ??= refreshMappings()
+        .then((result) => {
+            if (!result.success) throw new Error(result.msg);
+        })
+        .catch((err) => {
+            lastFailure = Date.now();
+            console.warn(`Correspondances non rafraîchies : ${err.message}`);
+        })
+        .finally(() => { refreshing = null; });
+    return refreshing;
+}
+
+// Table vide (1er lancement) : on attend le téléchargement, une seule fois.
+// Table trop vieille : on la rafraîchit en arrière-plan et on répond avec l'ancienne.
 async function ensureFresh() {
     const updatedAt = await db.getAnimeMappingsUpdatedAt();
     if (updatedAt && Date.now() - updatedAt.getTime() < MAX_AGE) return;
-    try {
-        const result = await refreshMappings();
-        if (!result.success) console.warn(`Correspondances non rafraîchies : ${result.msg}`);
-    } catch (err) {
-        console.warn(`Correspondances non rafraîchies : ${err.message}`);
+    if (Date.now() - lastFailure < RETRY_DELAY) return;
+    if (updatedAt) {
+        startRefresh(); // sans await : l'utilisateur n'attend pas
+        return;
     }
+    await startRefresh();
 }
 
 // Série TMDB d'un anime AniList (avec saison et décalage d'épisodes), ou null si inconnu

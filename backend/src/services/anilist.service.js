@@ -77,14 +77,14 @@ export async function getAnime(anilistId) {
 
 // ── Recherche d'anime (pour la recherche unifiée), avec cache mémoire de 10 min ──
 // Renvoie { success: true, media, titles } ou { success: false, msg }.
-// `titles` (id → titres anglais/romaji) sert à repérer les doublons côté TMDB.
+// `titles` (id → titres anglais/romaji/japonais) sert à repérer les doublons côté TMDB.
 
 const SEARCH_QUERY = `
 query ($q: String) {
   Page(perPage: 10) {
     media(search: $q, type: ANIME, sort: SEARCH_MATCH) {
       id
-      title { romaji english }
+      title { romaji english native }
       coverImage { large }
       startDate { year month day }
       averageScore
@@ -130,7 +130,7 @@ export async function searchAnime(q) {
     const list = data?.Page?.media ?? [];
     const result = {
         media: list.map(toSearchResult),
-        titles: new Map(list.map((m) => [m.id, [m.title.english, m.title.romaji].filter(Boolean)])),
+        titles: new Map(list.map((m) => [m.id, [m.title.english, m.title.romaji, m.title.native].filter(Boolean)])),
     };
     if (searchCache.size >= 500) searchCache.delete(searchCache.keys().next().value); // la plus ancienne
     searchCache.set(key, { data: result, time: Date.now() });

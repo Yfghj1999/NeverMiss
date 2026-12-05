@@ -11,11 +11,13 @@ import { findAnilistForTmdb } from './mapping.service.js';
 const ANIMATION_GENRE = 16; // id du genre « Animation » chez TMDB
 
 // « Frieren : Beyond Journey’s End! » → « frierenbeyondjourneysend »
+// Les lettres de toutes les écritures sont gardées : TMDB donne le titre original en japonais
+// (葬送のフリーレン), à comparer au titre japonais d'AniList.
 export function normalizeTitle(title) {
     return title
         .toLowerCase()
         .normalize('NFD').replace(/[̀-ͯ]/g, '') // retire les accents
-        .replace(/[^a-z0-9]/g, '');
+        .replace(/[^\p{L}\p{N}]/gu, '');                  // garde lettres et chiffres
 }
 
 const yearOf = (date) => date?.slice(0, 4) ?? null;
@@ -23,6 +25,7 @@ const yearOf = (date) => date?.slice(0, 4) ?? null;
 function isTitleDuplicate(tmdbItem, info, anime, titles) {
     if (!info.genreIds.includes(ANIMATION_GENRE) || info.originalLanguage !== 'ja') return false;
     const tmdbTitles = new Set([tmdbItem.title, info.originalTitle].filter(Boolean).map(normalizeTitle));
+    tmdbTitles.delete(''); // un titre vide ne relie jamais deux œuvres
     return anime.some((a) => yearOf(a.releaseDate) === yearOf(tmdbItem.releaseDate)
         && (titles.get(a.id) ?? []).some((t) => tmdbTitles.has(normalizeTitle(t))));
 }
