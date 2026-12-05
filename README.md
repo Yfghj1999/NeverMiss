@@ -20,6 +20,9 @@ et les suivre dans des listes personnelles : En cours, À suivre, Déjà vu (ave
 - Onglet « À suivre » (`GET /me/waiting`) : ce qui n'est pas encore sorti ; dès que la diffusion
   commence, l'œuvre passe d'elle-même dans En cours. Une œuvre terminée et entièrement vue propose
   « Terminé — noter » (→ Déjà vu), puis ses suites connues (→ À suivre)
+- Rattrapage à l'ajout : après un ajout à Déjà vu, l'app signale ce qui est déjà sorti après
+  (suite d'anime, dernière saison d'une série : champ `catchUp` de `GET /media/:source/:id`),
+  avec « Je regarde » en un clic
 - Pages protégées : redirection vers la connexion si la session a expiré
 
 ## Architecture

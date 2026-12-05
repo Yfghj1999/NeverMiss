@@ -84,6 +84,7 @@ async function search() {
 
 // Envoie une nouvelle entrée de liste. Erreur API → exception (message à afficher).
 // 409 (déjà dans les listes) : rien n'est ajouté, on grise le bouton sans confirmation.
+// Renvoie l'entrée créée, ou null si rien n'a été créé (409, session expirée).
 async function postEntry(film, fields) {
   const res = await auth.authFetch('/api/me/entries', {
     method: 'POST',
@@ -100,7 +101,7 @@ async function postEntry(film, fields) {
   if (res.status === 401) {
     auth.logout()
     router.push({ name: 'auth', query: { redirect: '/search' } })
-    return
+    return null
   }
   if (!res.ok && res.status !== 409) {
     const data = await res.json().catch(() => null)
@@ -108,19 +109,95 @@ async function postEntry(film, fields) {
   }
   const key = keyOf(film)
   favoriteKeys.value.add(key)
-  if (res.status === 409) return
+  if (res.status === 409) return null
   justAdded.value.set(key, fields.status)
   setTimeout(() => justAdded.value.delete(key), 2000)
+  return res.json()
 }
 
 // « + Déjà vu » : appelée par l'événement "submit" de la modale (note, commentaire)
 async function addFavorite({ rating, comment }) {
   modalError.value = ''
   try {
-    await postEntry(selectedFilm.value, { status: 'watched', rating, comment })
+    const film = selectedFilm.value
+    const entry = await postEntry(film, { status: 'watched', rating, comment })
     closeModal()
+    if (entry && film.type !== 'movie') loadCatchUp(film, entry)
   } catch (e) {
     modalError.value = e.message   // la modale reste ouverte : l'utilisateur peut réessayer
+  }
+}
+
+// ---- Rattrapage à l'ajout : « attention, la saison 3 est déjà sortie il y a un an » ----
+
+// { film, entry, notices: [...catchUp de la fiche, done] } ; null = pas de bandeau
+const catchUp = ref(null)
+
+// La fiche dit ce qui est déjà sorti après cette œuvre. Pas bloquant : si elle ne répond pas,
+// l'ajout reste réussi et on n'affiche simplement rien.
+async function loadCatchUp(film, entry) {
+  try {
+    const res = await fetch(`/api/media/${film.source}/${film.id}`)
+    if (!res.ok) return
+    const work = await res.json()
+    if (work.catchUp?.length) {
+      catchUp.value = { film, entry, notices: work.catchUp.map((notice) => ({ ...notice, done: false })) }
+    }
+  } catch {
+    // rien : le rattrapage est un bonus
+  }
+}
+
+const relativeTime = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' })
+const longDate = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+
+// « il y a 3 jours », « il y a 9 mois », « l'année dernière », « il y a 2 ans »
+function sinceLabel(date) {
+  const days = Math.round((new Date(date) - Date.now()) / 86_400_000)   // négatif : dans le passé
+  if (Math.abs(days) < 31) return relativeTime.format(days, 'day')
+  if (Math.abs(days) < 365) return relativeTime.format(Math.round(days / 30), 'month')
+  return relativeTime.format(Math.round(days / 365), 'year')
+}
+
+function noticeLabel(notice) {
+  if (notice.kind === 'season') {
+    const { title } = catchUp.value.film
+    return `la saison ${notice.number} de ${title} est sortie le ${longDate.format(new Date(notice.airDate))} (${sinceLabel(notice.airDate)})`
+  }
+  if (notice.status === 'RELEASING') return `la suite ${notice.title} est en diffusion`
+  return `la suite ${notice.title} est déjà sortie${notice.startYear ? ` (${notice.startYear})` : ''}`
+}
+
+// Suite → nouvelle entrée En cours ; saison → l'entrée qu'on vient d'ajouter passe en cours à cette saison
+async function watchNotice(notice) {
+  error.value = ''
+  try {
+    const res = notice.kind === 'sequel'
+      ? await auth.authFetch('/api/me/entries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          source: 'anilist', sourceId: notice.id, type: 'anime', title: notice.title,
+          status: 'watching', progressEpisode: 0,
+        }),
+      })
+      : await auth.authFetch(`/api/me/entries/${catchUp.value.entry.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'watching', progressSeason: notice.number, progressEpisode: 0 }),
+      })
+    if (res.status === 401) {
+      auth.logout()
+      router.push({ name: 'auth', query: { redirect: '/search' } })
+      return
+    }
+    if (!res.ok && res.status !== 409) {   // 409 : la suite est déjà dans mes listes, c'est bon aussi
+      const data = await res.json().catch(() => null)
+      throw new Error(data?.error ?? `Erreur ${res.status}`)
+    }
+    notice.done = true
+  } catch (e) {
+    error.value = e.message
   }
 }
 
@@ -155,6 +232,18 @@ async function addFollow(film) {
       {{ loading ? 'Recherche…' : 'Rechercher' }}
     </button>
   </form>
+
+  <!-- rattrapage après un ajout à Déjà vu -->
+  <div v-if="catchUp" class="catch-up">
+    <p v-for="notice in catchUp.notices" :key="`${notice.kind}-${notice.id ?? notice.number}`">
+      ⚠ Attention : {{ noticeLabel(notice) }}.
+      <button v-if="!notice.done" @click="watchNotice(notice)">
+        {{ notice.kind === 'season' ? `Je regarde la saison ${notice.number}` : 'Je regarde' }}
+      </button>
+      <span v-else class="info">✓ dans En cours</span>
+    </p>
+    <button class="close" @click="catchUp = null">Fermer</button>
+  </div>
 
   <p v-if="error" class="error">{{ error }}</p>
   <p v-else-if="searched && !loading && results.length === 0" class="info">Aucun résultat</p>
@@ -232,6 +321,32 @@ async function addFollow(film) {
   background: rgba(0, 0, 0, 0.75);
   font-size: 0.85rem;
   font-weight: 600;
+}
+
+/* ---- Bandeau de rattrapage ---- */
+.catch-up {
+  margin-bottom: 1.5rem;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+}
+
+.catch-up p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.4rem 0;
+}
+
+.catch-up .close {
+  background: none;
+  border: none;
+  padding: 0;
+  font-weight: normal;
+  color: var(--text-muted);
+  text-decoration: underline dotted;
 }
 
 /* ---- Boutons d'ajout (taille et position gérées par .actions dans MediaCard) ---- */
