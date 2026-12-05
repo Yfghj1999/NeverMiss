@@ -346,6 +346,73 @@ paths:
         '500':
           $ref: '#/components/responses/ServerError'
 
+  /media/{source}/{id}/episodes/{number}:
+    get:
+      tags: [Fiche œuvre]
+      operationId: getEpisodeSummary
+      summary: Résumé d'un épisode
+      description: |
+        Titre et résumé d'un seul épisode (l'onglet En cours ne demande que le dernier épisode
+        **vu** : pas de spoiler). Source : TMDB en français, sinon en anglais (`language: en`).
+        Pour un anime, la liste de correspondance Fribb donne la série TMDB et le décalage
+        d'épisodes. Aucun résumé connu → `overview: null`. En cache 24 h.
+      security: []
+      parameters:
+        - name: source
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [anilist, tmdb]
+          example: anilist
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          example: 195516
+        - name: number
+          in: path
+          required: true
+          description: Numéro de l'épisode dans la numérotation de la source
+          schema:
+            type: integer
+            minimum: 1
+          example: 10
+        - name: season
+          in: query
+          required: false
+          description: Saison — obligatoire pour une série TMDB, ignorée pour un anime
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Résumé de l'épisode
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EpisodeSummary'
+        '400':
+          description: Paramètre invalide, ou saison manquante pour une série
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: 'season : saison requise pour une série'
+        '502':
+          description: TMDB a répondu par une erreur
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: TMDB a répondu 503
+        '500':
+          $ref: '#/components/responses/ServerError'
+
   # ==================================================================
   # Listes (token requis)
   # ==================================================================
@@ -778,6 +845,25 @@ components:
         stale:
           type: boolean
           description: Présent quand la source ne répondait pas et que la dernière fiche connue est renvoyée
+
+    EpisodeSummary:
+      type: object
+      required: [season, number, title, overview, language]
+      properties:
+        season:
+          type: [integer, 'null']
+          description: '`null` pour un anime'
+        number:
+          type: integer
+          example: 10
+        title:
+          type: [string, 'null']
+        overview:
+          type: [string, 'null']
+          description: '`null` si aucun résumé n''est disponible'
+        language:
+          type: [string, 'null']
+          enum: [fr, en, null]
 
     WatchingItem:
       type: object

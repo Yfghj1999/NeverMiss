@@ -1,8 +1,9 @@
 import express from 'express';
 import { searchAll } from '../services/search.service.js';
 import { getWork } from '../services/works.service.js';
+import { getEpisodeSummary } from '../services/episodes.service.js';
 import { validate } from '../middlewares/validate.js';
-import { searchSchema, workParamsSchema } from '../schemas/media.schemas.js';
+import { searchSchema, workParamsSchema, episodeParamsSchema, episodeQuerySchema } from '../schemas/media.schemas.js';
 
 const mediaRouter = express.Router();
 
@@ -25,6 +26,20 @@ mediaRouter.get('/:source/:id', validate({ params: workParamsSchema }), async (r
         if (result.success) return res.json(result.work);
         const status = result.reason === 'not_found' ? 404 : 502;
         return res.status(status).json({ error: result.msg });
+    } catch (err) {
+        return next(err);
+    }
+});
+
+// Résumé d'un épisode (onglet En cours : « résumé du dernier épisode vu »)
+mediaRouter.get('/:source/:id/episodes/:number', validate({ params: episodeParamsSchema, query: episodeQuerySchema }), async (req, res, next) => {
+    try {
+        const { source, id, number } = req.params;
+        const { season } = req.query;
+        if (source === 'tmdb' && !season) return res.status(400).json({ error: 'season : saison requise pour une série' });
+        const result = await getEpisodeSummary(source, id, source === 'tmdb' ? season : null, number);
+        if (!result.success) return res.status(502).json({ error: result.msg });
+        return res.json(result.summary);
     } catch (err) {
         return next(err);
     }

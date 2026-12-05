@@ -24,7 +24,7 @@ Depuis `backend`, lancez :
 npm test
 ```
 
-Sous Windows, passez par `npm test` plutôt que `npx vitest` : si le terminal est ouvert dans `c:\…` (lettre minuscule, ce que fait parfois VS Code), `npx vitest` charge Vitest deux fois et chaque fichier échoue sur « Cannot read properties of undefined (reading 'config') ». `npm test` n'a pas ce problème.
+Sous Windows, si chaque fichier échoue sur « Cannot read properties of undefined (reading 'config') », regardez la lettre du lecteur : VS Code ouvre parfois le terminal dans `c:\…` (minuscule). Depuis `c:\…`, les tests échouent le plus souvent ; depuis `C:\…` ils passent. Faites `cd C:\Users\…\NeverMiss\backend` (avec un `C` majuscule) puis relancez. La CI (Linux) n'est pas concernée.
 
 Avant chaque lancement, le script génère le client Prisma et synchronise le schéma de la base dédiée avec `prisma db push`. Le fichier est créé automatiquement s’il n’existe pas. Les tests vident également les tables nécessaires entre les cas et ne touchent pas à la base de développement.
 

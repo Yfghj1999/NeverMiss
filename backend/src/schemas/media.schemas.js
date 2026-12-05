@@ -9,3 +9,12 @@ export const workParamsSchema = z.object({
     source: z.enum(['anilist', 'tmdb']),
     id: z.coerce.number().int().positive(),
 });
+
+// GET /media/:source/:id/episodes/:number?season= — season obligatoire pour une série TMDB
+export const episodeParamsSchema = workParamsSchema.extend({
+    number: z.coerce.number().int().positive(),
+});
+
+export const episodeQuerySchema = z.object({
+    season: z.coerce.number().int().positive().optional(),
+});

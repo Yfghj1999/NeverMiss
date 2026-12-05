@@ -99,3 +99,19 @@ export async function getTvShow(tmdbId) {
         },
     };
 }
+
+// ── Un épisode de série TMDB (titre et résumé), dans une langue ──
+// Renvoie { success: true, episode: { title, overview } } (overview: null si vide)
+// ou { success: false, reason: 'not_found' | 'upstream', msg }.
+export async function getEpisode(tmdbId, season, number, language) {
+    const params = new URLSearchParams({ language });
+    const res = await fetch(`https://api.themoviedb.org/3/tv/${tmdbId}/season/${season}/episode/${number}?${params}`, {
+        headers: {Authorization: `Bearer ${process.env.API_READ_ACCESS_TOKEN}`},
+        signal: AbortSignal.timeout(TIMEOUT),
+    });
+    if (res.status === 404) return { success: false, reason: 'not_found', msg: 'épisode TMDB introuvable' };
+    if (!res.ok) return { success: false, reason: 'upstream', msg: `TMDB a répondu ${res.status}` };
+    const e = await res.json();
+    // TMDB renvoie '' quand l'épisode n'a pas de résumé dans cette langue
+    return { success: true, episode: { title: e.name || null, overview: e.overview || null } };
+}
