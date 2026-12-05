@@ -89,6 +89,11 @@ export async function getTvShow(tmdbId) {
             // pas de résumé pour l'épisode à venir : pas de spoiler
             nextEpisode: next ? { ...toEpisode(next), airsAt: toIsoDate(next.air_date) } : null,
             lastEpisode: last ? { ...toEpisode(last), overview: last.overview } : null,
+            // taille de chaque saison (la saison 0 = épisodes spéciaux, ignorée) : sert à passer
+            // d'une saison à la suivante dans l'onglet En cours
+            seasons: (s.seasons ?? [])
+                .filter((season) => season.season_number > 0)
+                .map((season) => ({ number: season.season_number, episodes: season.episode_count })),
             sequels: [],
             externalIds: { imdb: s.external_ids?.imdb_id ?? undefined },
         },

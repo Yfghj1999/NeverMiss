@@ -349,6 +349,31 @@ paths:
   # ==================================================================
   # Listes (token requis)
   # ==================================================================
+  /me/watching:
+    get:
+      tags: [Listes]
+      operationId: listWatching
+      summary: Onglet En cours
+      description: |
+        Mes entrées `watching`, chacune avec sa fiche (état des sorties, confiance) et sa progression
+        calculée. Triées : d'abord ce qui a des épisodes à voir, puis ce qui est à jour, par date du
+        prochain épisode. Une fiche indisponible n'empêche pas la réponse (`work: null`).
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Œuvres en cours de l'utilisateur connecté
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WatchingItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
   /me/entries:
     get:
       tags: [Listes]
@@ -715,6 +740,14 @@ components:
         episodes:
           type: [integer, 'null']
           description: Nombre total d'épisodes, s'il est connu
+        seasons:
+          description: Séries TMDB seulement — taille de chaque saison (hors épisodes spéciaux)
+          type: [array, 'null']
+          items:
+            type: object
+            properties:
+              number: { type: integer, example: 1 }
+              episodes: { type: integer, example: 10 }
         nextEpisode:
           $ref: '#/components/schemas/EpisodeInfo'
         lastEpisode:
@@ -745,6 +778,41 @@ components:
         stale:
           type: boolean
           description: Présent quand la source ne répondait pas et que la dernière fiche connue est renvoyée
+
+    WatchingItem:
+      type: object
+      required: [entry, work, progress]
+      properties:
+        entry:
+          $ref: '#/components/schemas/Entry'
+        work:
+          description: Fiche de l'œuvre, `null` pour un film ou si aucune source ne répond
+          oneOf:
+            - $ref: '#/components/schemas/Work'
+            - type: 'null'
+        progress:
+          description: '`null` pour un film'
+          oneOf:
+            - $ref: '#/components/schemas/Progress'
+            - type: 'null'
+
+    Progress:
+      type: object
+      required: [available, next]
+      properties:
+        available:
+          type: [integer, 'null']
+          description: Épisodes sortis pas encore vus, `null` si inconnu
+          example: 3
+        next:
+          description: Épisode à marquer comme vu en un clic (à renvoyer tel quel dans `PATCH /me/entries/{id}`), `null` si tout est vu
+          oneOf:
+            - type: object
+              required: [season, number]
+              properties:
+                season: { type: [integer, 'null'], description: '`null` pour un anime' }
+                number: { type: integer, example: 11 }
+            - type: 'null'
 
     EntryStatus:
       type: string

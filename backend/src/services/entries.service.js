@@ -12,7 +12,7 @@ export async function addEntry(userId, data) {
     try {
         return await db.createEntry(userId, data);
     } catch (err) {
-        // P2002 : la contrainte unique userId/source/sourceId a détecté un doublon
+        // P2002 : la contrainte unique userId/source/type/sourceId a détecté un doublon
         if (err.code === 'P2002') return null;
         throw err;
     }

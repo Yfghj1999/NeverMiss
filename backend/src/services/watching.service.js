@@ -1,0 +1,104 @@
+import * as db from '../../database/database.js';
+import { getWork } from './works.service.js';
+
+// Onglet « En cours » : pour chaque œuvre que l'utilisateur regarde, sa fiche (état des sorties)
+// et sa progression calculée (épisodes à voir, épisode suivant à marquer en un clic).
+// computeProgress et sortWatching sont pures (ni réseau, ni base) : faciles à tester.
+
+// Taille d'une saison d'après la fiche TMDB, undefined si inconnue
+const episodesIn = (seasons, number) => seasons?.find((s) => s.number === number)?.episodes;
+
+// Anime : une saison AniList = une œuvre, la progression est un simple numéro d'épisode
+function animeProgress(p, work) {
+    const finished = work?.episodes && p >= work.episodes; // tout vu : plus de « suivant »
+    const next = finished ? null : { season: null, number: p + 1 };
+    if (!work) return { available: null, next };
+    const last = work.lastEpisode?.value;
+    return { available: last ? Math.max(0, last.number - p) : 0, next };
+}
+
+// Série TMDB : saison + épisode ; au bout d'une saison, le suivant est l'ép. 1 de la saison d'après
+function seriesProgress(s, p, work) {
+    const seasons = work?.seasons;
+    const current = episodesIn(seasons, s);
+    const endOfSeason = current !== undefined && p >= current && episodesIn(seasons, s + 1) !== undefined;
+    const next = endOfSeason ? { season: s + 1, number: 1 } : { season: s, number: p + 1 };
+    if (!work) return { available: null, next };
+
+    const last = work.lastEpisode?.value;
+    if (!last || last.season < s || (last.season === s && last.number <= p)) return { available: 0, next };
+    if (last.season === s) return { available: last.number - p, next };
+
+    // Le dernier épisode sorti est dans une saison plus loin : il faut la taille des saisons
+    // entre les deux (absente d'une fiche mise en cache avant l'étape 5 → inconnu)
+    if (current === undefined) return { available: null, next };
+    let available = Math.max(0, current - p);
+    for (let n = s + 1; n < last.season; n++) {
+        const count = episodesIn(seasons, n);
+        if (count === undefined) return { available: null, next };
+        available += count;
+    }
+    return { available: available + last.number, next };
+}
+
+/**
+ * Progression d'une entrée En cours
+ * @param entry { type, progressSeason, progressEpisode }
+ * @param work fiche fusionnée (GET /media/:source/:id), ou null si indisponible
+ * @returns {{available: number|null, next: {season: number|null, number: number}|null}|null} null pour un film
+ */
+export function computeProgress(entry, work) {
+    if (entry.type === 'movie') return null;
+    if (entry.type === 'anime') return animeProgress(entry.progressEpisode, work);
+    return seriesProgress(entry.progressSeason ?? 1, entry.progressEpisode, work);
+}
+
+const hasToWatch = (item) => (item.progress?.available ?? 0) > 0;
+const nextAirsAt = (item) => item.work?.nextEpisode?.value?.airsAt ?? null;
+
+/**
+ * Ordre de l'onglet : d'abord ce qui a des épisodes à voir (ordre reçu conservé : les plus
+ * récemment modifiées d'abord), puis ce qui est à jour, par date du prochain épisode
+ * (les œuvres sans date à la fin)
+ * @param items
+ * @returns {*[]} une nouvelle liste
+ */
+export function sortWatching(items) {
+    return [...items].sort((a, b) => {
+        if (hasToWatch(a) !== hasToWatch(b)) return hasToWatch(a) ? -1 : 1;
+        if (hasToWatch(a)) return 0; // sort est stable : l'ordre reçu est gardé
+        const dateA = nextAirsAt(a);
+        const dateB = nextAirsAt(b);
+        if (dateA === dateB) return 0;
+        if (!dateA) return 1;
+        if (!dateB) return -1;
+        return new Date(dateA) - new Date(dateB);
+    });
+}
+
+// Une fiche indisponible ne doit jamais faire échouer la liste
+async function loadWork(entry) {
+    if (entry.type === 'movie') return null; // un film n'a pas d'épisodes à suivre
+    try {
+        const result = await getWork(entry.source, entry.sourceId);
+        return result.success ? result.work : null;
+    } catch (err) {
+        console.warn(`Fiche ${entry.source} ${entry.sourceId} indisponible : ${err.message}`);
+        return null;
+    }
+}
+
+/**
+ * Liste En cours d'un utilisateur, triée, avec fiche et progression
+ * @param userId
+ * @returns {Promise<{entry, work, progress}[]>}
+ */
+export async function getWatching(userId) {
+    const entries = await db.getEntriesByUserId(userId, 'watching');
+    // fiches chargées en parallèle (en cache 6 h : le plus souvent, aucun appel externe)
+    const items = await Promise.all(entries.map(async (entry) => {
+        const work = await loadWork(entry);
+        return { entry, work, progress: computeProgress(entry, work) };
+    }));
+    return sortWatching(items);
+}

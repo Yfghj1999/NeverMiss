@@ -58,6 +58,7 @@ export function mergeShow(ref, check, mapping) {
         poster: ref.poster,
         status: ref.status,
         episodes: ref.episodes,
+        seasons: ref.seasons ?? null, // séries TMDB seulement (un anime AniList n'a qu'une saison)
         sequels: ref.sequels,
         nextEpisode: compareEpisode(ref.nextEpisode, convert(check?.nextEpisode), { compareDate: true }),
         lastEpisode: compareEpisode(ref.lastEpisode, convert(check?.lastEpisode), { compareDate: false }),

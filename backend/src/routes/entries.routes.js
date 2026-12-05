@@ -1,5 +1,6 @@
 import express from 'express';
 import * as entriesService from '../services/entries.service.js';
+import { getWatching } from '../services/watching.service.js';
 import { validate } from '../middlewares/validate.js';
 import { entrySchema, entryIdSchema, entryUpdateSchema, entryListSchema } from '../schemas/entry.schemas.js';
 
@@ -20,6 +21,15 @@ meRouter.use(requireUser);
 meRouter.get('/entries', validate({ query: entryListSchema }), async (req, res, next) => {
     try {
         return res.json(await entriesService.getEntries(req.user.id, req.query.status));
+    } catch (err) {
+        return next(err);
+    }
+});
+
+// Onglet En cours : entrées « watching » avec l'état des sorties et la progression calculée
+meRouter.get('/watching', async (req, res, next) => {
+    try {
+        return res.json(await getWatching(req.user.id));
     } catch (err) {
         return next(err);
     }
