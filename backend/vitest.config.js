@@ -9,9 +9,10 @@ export default defineConfig({
     include: ['tests/**/*.spec.js'],
     environment: 'node',
     fileParallelism: false,
-    // Cache disque des modules transformés désactivé : il se corrompait (erreur
-    // « Cannot read properties of undefined (reading 'config') » sur tous les fichiers de test,
-    // réglée en vidant node_modules/.vitest-cache). Coût : démarrage un peu plus lent.
+    // Cache disque des modules transformés désactivé : suspecté dans une erreur intermittente
+    // « Cannot read properties of undefined (reading 'config') » sur tous les fichiers de test
+    // (une fois réglée en vidant node_modules/.vitest-cache, mais revue depuis : cause non prouvée,
+    // relancer suffit). Coût : démarrage un peu plus lent.
     fsModuleCache: false,
     globalSetup: ['./tests/global-setup.js'],
     server: {

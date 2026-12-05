@@ -4,7 +4,7 @@ import cors from 'cors';
 import path from 'node:path';
 import authRouter from './routes/auth.routes.js';
 import mediaRouter from './routes/media.routes.js';
-import meRouter from './routes/favorites.routes.js';
+import meRouter from './routes/entries.routes.js';
 import { authenticate } from './middlewares/authenticate.js';
 import { notFound, errorHandler } from './middlewares/errorHandlers.js';
 

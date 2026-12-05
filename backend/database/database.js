@@ -97,74 +97,50 @@ export async function getRefreshToken(userId) {
 }
 
 /**
- * Crée un favori pour un utilisateur
+ * Ajoute une œuvre dans une liste de l'utilisateur
  * @param userId
- * @param tmdbId
- * @param type
- * @param rating
- * @param comment
- * @param title
- * @param poster
+ * @param data { source, sourceId, type, title, poster, status, rating, comment, progressSeason, progressEpisode }
+ * @returns {Promise<*>} l'entrée créée (erreur P2002 si l'œuvre est déjà dans ses listes)
+ */
+export async function createEntry(userId, data) {
+    return prisma.entry.create({ data: { userId, ...data } });
+}
+
+/**
+ * Entrées d'un utilisateur, les plus récemment modifiées d'abord
+ * @param userId
+ * @param status facultatif : 'watching' | 'waiting' | 'watched'
  * @returns {Promise<*>}
  */
-export async function  createFavorite(userId, tmdbId, type, rating, comment, title, poster) {
-    return prisma.favorite.create({
-        data: {
-            userId,
-            tmdbId,
-            type,
-            rating,
-            comment,
-            title,
-            poster
-        },
-    })
-}
-
-/**
- * Récupère les favoris d'un utilisateur
- * @param userId
- * @returns {Promise<*>}
- */
-export async function getFavoritesByUserId(userId) {
-    return prisma.favorite.findMany({
-        where: {
-            userId,
-        },
+export async function getEntriesByUserId(userId, status) {
+    return prisma.entry.findMany({
+        where: { userId, ...(status && { status }) },
+        orderBy: { updatedAt: 'desc' },
     });
 }
 
 /**
- * Supprime un favori d'un utilisateur
+ * Supprime une entrée de l'utilisateur (rien si elle appartient à un autre)
  * @param userId
- * @param favoriteId
- * @returns {PrismaPromise<BatchPayload>}
+ * @param entryId
+ * @returns {PrismaPromise<BatchPayload>} count = 0 si rien n'a été supprimé
  */
-export async function deleteFavoriteById(userId, favoriteId) {
-    return prisma.favorite.deleteMany({
-        where: {
-            id: favoriteId,
-            userId: userId,
-        },
-    });
+export async function deleteEntryById(userId, entryId) {
+    return prisma.entry.deleteMany({ where: { id: entryId, userId } });
 }
 
 /**
- * Met à jour la note et/ou le commentaire d'un favori de l'utilisateur
+ * Modifie une entrée de l'utilisateur (statut, progression, note, commentaire)
  * @param userId
- * @param favoriteId
- * @param data { rating?, comment? }
- * @returns {Promise<*|null>} le favori mis à jour, ou null s'il n'existe pas / n'appartient pas à l'utilisateur
+ * @param entryId
+ * @param data champs à modifier
+ * @returns {Promise<*|null>} l'entrée à jour, ou null si elle n'existe pas / appartient à un autre
  */
-export async function updateFavorite(userId, favoriteId, data) {
-    const result = await prisma.favorite.updateMany({
-        where: { id: favoriteId, userId },
-        data,
-    });
+export async function updateEntry(userId, entryId, data) {
+    const result = await prisma.entry.updateMany({ where: { id: entryId, userId }, data });
     if (result.count === 0) return null;
-    return prisma.favorite.findUnique({ where: { id: favoriteId } });
+    return prisma.entry.findUnique({ where: { id: entryId } });
 }
-
 
 //endregion
 

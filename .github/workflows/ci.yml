@@ -89,9 +89,9 @@ jobs:
           check 201 -X POST -H "$J" -d "$CREDS" $API/auth/register      # /auth monté + écriture en base
           check 200 -X POST -H "$J" -d "$CREDS" $API/auth/login         # bcrypt + JWT_SECRET
           AUTH="Authorization: Bearer $(jq -r .accessToken res.json)"
-          check 401 $API/me/favorites                                   # /me monté ET protégé par authenticate
-          check 201 -X POST -H "$J" -H "$AUTH" -d '{"tmdbId":550,"type":"movie","title":"Fight Club"}' $API/me/favorites
-          check 200 -H "$AUTH" $API/me/favorites                        # token → req.user → favoris en base
+          check 401 $API/me/entries                                     # /me monté ET protégé par authenticate
+          check 201 -X POST -H "$J" -H "$AUTH" -d '{"source":"tmdb","sourceId":550,"type":"movie","title":"Fight Club","status":"watched"}' $API/me/entries
+          check 200 -H "$AUTH" $API/me/entries                          # token → req.user → entrées en base
 
       - name: Logs de l'API
         if: failure() && steps.smoke.outcome == 'failure'

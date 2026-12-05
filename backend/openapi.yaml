@@ -4,8 +4,8 @@ info:
   title: NeverMiss API
   version: 1.0.0
   description: |
-    API de NeverMiss : comptes utilisateurs, recherche de films et séries (via TMDB)
-    et gestion d'une liste personnelle de favoris.
+    API de NeverMiss : comptes utilisateurs, recherche de films, séries (TMDB) et anime (AniList),
+    fiches vérifiées sur deux sources, et listes personnelles (En cours, À suivre, Déjà vu).
 
     **Authentification** : `POST /auth/login` renvoie un `accessToken` (15 min) et un
     `refreshToken` (7 jours). Les routes `/me/...` attendent l'en-tête
@@ -26,8 +26,8 @@ tags:
     description: Recherche de films et séries (TMDB) et d'anime (AniList), cache de 10 min
   - name: Fiche œuvre
     description: Fiche d'une série vérifiée sur deux sources, avec un indice de confiance
-  - name: Favoris
-    description: Liste personnelle de l'utilisateur connecté (token requis)
+  - name: Listes
+    description: Listes de l'utilisateur connecté — En cours, À suivre, Déjà vu (token requis)
 
 paths:
   # ==================================================================
@@ -347,36 +347,50 @@ paths:
           $ref: '#/components/responses/ServerError'
 
   # ==================================================================
-  # Favoris (token requis)
+  # Listes (token requis)
   # ==================================================================
-  /me/favorites:
+  /me/entries:
     get:
-      tags: [Favoris]
-      operationId: listFavorites
-      summary: Lister mes favoris
+      tags: [Listes]
+      operationId: listEntries
+      summary: Lister mes entrées
+      description: Les plus récemment modifiées d'abord. Filtrable par liste avec `status`.
       security:
         - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/EntryStatus'
       responses:
         '200':
-          description: Favoris de l'utilisateur connecté (uniquement les siens)
+          description: Entrées de l'utilisateur connecté (uniquement les siennes)
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/Favorite'
+                  $ref: '#/components/schemas/Entry'
+        '400':
+          description: Statut inconnu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/ServerError'
 
     post:
-      tags: [Favoris]
-      operationId: addFavorite
-      summary: Ajouter un favori
+      tags: [Listes]
+      operationId: addEntry
+      summary: Ajouter une œuvre à une liste
       description: |
-        Une même œuvre (`tmdbId` + `type`) ne peut être ajoutée qu'une fois
-        par utilisateur. Un film et une série peuvent avoir le même `tmdbId`.
+        Une même œuvre (`source` + `sourceId`) ne peut être qu'une fois dans les listes
+        d'un utilisateur : pour la changer de liste, modifier son `status`.
+        Un anime vient d'AniList, un film ou une série de TMDB.
       security:
         - bearerAuth: []
       requestBody:
@@ -384,14 +398,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/FavoriteInput'
+              $ref: '#/components/schemas/EntryInput'
       responses:
         '201':
-          description: Favori créé
+          description: Entrée créée
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Favorite'
+                $ref: '#/components/schemas/Entry'
         '400':
           description: Données invalides (le message indique le champ en cause)
           content:
@@ -402,40 +416,40 @@ paths:
                 note:
                   value:
                     error: 'rating : Trop grand : nombre doit être <=5'
-                identifiant:
+                source:
                   value:
-                    error: 'tmdbId : Entrée invalide : nombre attendu, chaîne de caractères reçu'
+                    error: 'type : un anime vient d’AniList, un film ou une série vient de TMDB'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '409':
-          description: L'œuvre est déjà dans les favoris
+          description: L'œuvre est déjà dans les listes
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
               example:
-                error: Cette œuvre est déjà dans vos favoris
+                error: Cette œuvre est déjà dans vos listes
         '500':
           $ref: '#/components/responses/ServerError'
 
-  /me/favorites/{id}:
+  /me/entries/{id}:
     parameters:
       - name: id
         in: path
         required: true
-        description: Identifiant du favori (le `id` de la base, pas le `tmdbId`)
+        description: Identifiant de l'entrée (le `id` de la base, pas le `sourceId`)
         schema:
           type: integer
           minimum: 1
         example: 12
 
     patch:
-      tags: [Favoris]
-      operationId: updateFavorite
-      summary: Modifier la note et/ou le commentaire
+      tags: [Listes]
+      operationId: updateEntry
+      summary: Modifier une entrée (liste, progression, note, commentaire)
       description: |
         Modification **partielle** : seuls les champs envoyés sont modifiés.
-        Une note de `0` retire la note.
+        Ex. épisode suivant vu : `{ "progressEpisode": 11 }` ; passer en Déjà vu : `{ "status": "watched" }`.
       security:
         - bearerAuth: []
       requestBody:
@@ -443,55 +457,49 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/FavoriteUpdate'
+              $ref: '#/components/schemas/EntryUpdate'
       responses:
         '200':
-          description: Favori modifié
+          description: Entrée modifiée
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Favorite'
+                $ref: '#/components/schemas/Entry'
         '400':
-          description: Identifiant, note ou commentaire invalide, ou rien à modifier
+          description: Identifiant ou champ invalide, ou rien à modifier
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
               examples:
-                note:
-                  value:
-                    error: 'rating : Trop grand : nombre doit être <=5'
-                commentaire:
-                  value:
-                    error: 'comment : Trop grand : chaîne de caractères doit avoir <=280 caractères'
                 vide:
                   value:
-                    error: 'rien à modifier : envoyer rating et/ou comment'
+                    error: 'rien à modifier : envoyer status, rating, comment, progressSeason ou progressEpisode'
                 identifiant:
                   value:
                     error: 'id : Entrée invalide : nombre attendu, NaN reçu'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
-          $ref: '#/components/responses/FavoriteNotFound'
+          $ref: '#/components/responses/EntryNotFound'
         '500':
           $ref: '#/components/responses/ServerError'
 
     delete:
-      tags: [Favoris]
-      operationId: deleteFavorite
-      summary: Retirer un favori
+      tags: [Listes]
+      operationId: deleteEntry
+      summary: Retirer une œuvre de mes listes
       security:
         - bearerAuth: []
       responses:
         '204':
-          description: Favori supprimé (pas de contenu)
+          description: Entrée supprimée (pas de contenu)
         '400':
-          $ref: '#/components/responses/InvalidFavoriteId'
+          $ref: '#/components/responses/InvalidEntryId'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
-          $ref: '#/components/responses/FavoriteNotFound'
+          $ref: '#/components/responses/EntryNotFound'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -518,17 +526,17 @@ components:
             invalide:
               value:
                 error: token invalide ou expiré
-    FavoriteNotFound:
+    EntryNotFound:
       description: |
-        Favori introuvable, ou appartenant à un autre utilisateur
+        Entrée introuvable, ou appartenant à un autre utilisateur
         (même réponse dans les deux cas, pour ne rien révéler)
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
           example:
-            error: Favori non trouvé
-    InvalidFavoriteId:
+            error: Entrée non trouvée
+    InvalidEntryId:
       description: Identifiant invalide (pas un entier strictement positif)
       content:
         application/json:
@@ -554,7 +562,7 @@ components:
       properties:
         error:
           type: string
-          example: Favori non trouvé
+          example: Entrée non trouvée
 
     Message:
       type: object
@@ -619,8 +627,8 @@ components:
         id:
           type: integer
           description: |
-            Identifiant dans la source : TMDB (à envoyer comme `tmdbId` pour l'ajouter en favori)
-            ou AniList (fiche : `GET /media/anilist/{id}`)
+            Identifiant dans la source, TMDB ou AniList (à envoyer comme `sourceId` pour l'ajouter
+            à une liste ; fiche : `GET /media/{source}/{id}`)
           example: 1396
         type:
           type: string
@@ -738,31 +746,49 @@ components:
           type: boolean
           description: Présent quand la source ne répondait pas et que la dernière fiche connue est renvoyée
 
-    Favorite:
+    EntryStatus:
+      type: string
+      enum: [watching, waiting, watched]
+      description: '`watching` = En cours · `waiting` = À suivre · `watched` = Déjà vu'
+
+    Entry:
       type: object
-      required: [id, userId, tmdbId, type, title, rating, comment, createdAt]
+      required: [id, userId, source, sourceId, type, title, status, progressEpisode, rating, comment, createdAt, updatedAt]
       properties:
         id:
           type: integer
-          description: Identifiant du favori (à utiliser dans `/me/favorites/{id}`)
+          description: Identifiant de l'entrée (à utiliser dans `/me/entries/{id}`)
           example: 12
         userId:
           type: integer
           example: 3
-        tmdbId:
+        source:
+          type: string
+          enum: [tmdb, anilist]
+          example: anilist
+        sourceId:
           type: integer
-          example: 1396
+          example: 195516
         type:
           type: string
-          enum: [movie, tv]
-          example: tv
+          enum: [movie, tv, anime]
+          example: anime
         title:
           type: string
-          example: Breaking Bad
+          example: The Apothecary Diaries Season 3
         poster:
           type: [string, 'null']
           format: uri
-          example: https://image.tmdb.org/t/p/w500/ggFHVNu6YYI5L9pCfOacjizRGt.jpg
+        status:
+          $ref: '#/components/schemas/EntryStatus'
+        progressSeason:
+          type: [integer, 'null']
+          description: Saison en cours (séries TMDB) ; `null` pour un anime (une saison AniList = une œuvre)
+        progressEpisode:
+          type: integer
+          minimum: 0
+          description: Dernier épisode vu (0 = pas commencé)
+          example: 10
         rating:
           type: integer
           minimum: 0
@@ -776,52 +802,70 @@ components:
         createdAt:
           type: string
           format: date-time
-          example: '2026-12-02T15:30:00.000Z'
+        updatedAt:
+          type: string
+          format: date-time
 
-    FavoriteInput:
+    EntryInput:
       type: object
-      required: [tmdbId, type, title]
+      required: [source, sourceId, type, title, status]
       properties:
-        tmdbId:
+        source:
+          type: string
+          enum: [tmdb, anilist]
+        sourceId:
           type: integer
           minimum: 1
-          example: 1396
+          example: 195516
         type:
           type: string
-          enum: [movie, tv]
-          example: tv
+          enum: [movie, tv, anime]
+          description: '`anime` si et seulement si `source` vaut `anilist`'
         title:
           type: string
           minLength: 1
-          example: Breaking Bad
         poster:
           type: [string, 'null']
           format: uri
           default: null
-          example: https://image.tmdb.org/t/p/w500/ggFHVNu6YYI5L9pCfOacjizRGt.jpg
+        status:
+          $ref: '#/components/schemas/EntryStatus'
+        progressSeason:
+          type: [integer, 'null']
+          minimum: 1
+          default: null
+        progressEpisode:
+          type: integer
+          minimum: 0
+          default: 0
         rating:
           type: integer
           minimum: 0
           maximum: 5
           default: 0
-          example: 4
         comment:
           type: string
           maxLength: 280
           default: ''
-          example: Culte.
 
-    FavoriteUpdate:
+    EntryUpdate:
       type: object
       minProperties: 1
-      description: Au moins un des deux champs
+      description: Au moins un champ
       properties:
+        status:
+          $ref: '#/components/schemas/EntryStatus'
+        progressSeason:
+          type: [integer, 'null']
+          minimum: 1
+        progressEpisode:
+          type: integer
+          minimum: 0
+          example: 11
         rating:
           type: integer
           minimum: 0
           maximum: 5
-          example: 3
         comment:
           type: string
           maxLength: 280
-          example: Revu, un peu moins bien.

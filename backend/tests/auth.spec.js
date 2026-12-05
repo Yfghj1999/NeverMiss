@@ -11,7 +11,7 @@ describe('Routes d’authentification', () => {
   beforeEach(async () => {
     vi.stubEnv('JWT_SECRET', accessSecret)
     vi.stubEnv('JWT_REFRESH_SECRET', refreshSecret)
-    await testDatabase.favorite.deleteMany()
+    await testDatabase.entry.deleteMany()
     await testDatabase.user.deleteMany()
   })
 
@@ -63,7 +63,7 @@ describe('Routes d’authentification', () => {
     await expect(getRefreshToken(userId)).resolves.toBe(response.body.refreshToken)
 
     const protectedResponse = await request(app)
-      .get('/me/favorites')
+      .get('/me/entries')
       .set('Authorization', `Bearer ${response.body.accessToken}`)
     expect(protectedResponse.status).toBe(200)
   })

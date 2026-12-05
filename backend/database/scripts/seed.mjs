@@ -1,7 +1,7 @@
 // Remplit la base avec le compte de démo exigé par le sujet.
 // Lancement : npm run seed (depuis backend/database)
 // Idempotent : on peut le relancer autant de fois qu'on veut, sans doublons.
-import { createUser, createFavorite, login } from '../database.js'
+import { createUser, createEntry, login } from '../database.js'
 
 const DEMO_EMAIL = 'alice@example.org'
 const DEMO_PASSWORD = 'Passw0rd!'
@@ -48,13 +48,26 @@ if (userId) {
   console.log(`Compte de démo déjà présent : ${DEMO_EMAIL}`)
 }
 
-// 2. Les favoris : P2002 = déjà en favori (contrainte unique), on passe au suivant
-for (const fav of DEMO_FAVORITES) {
+// 2. Les entrées : œuvres déjà vues + un anime en cours (pour l'onglet En cours).
+//    P2002 = déjà dans les listes (contrainte unique), on passe au suivant
+const DEMO_ENTRIES = [
+  ...DEMO_FAVORITES.map(({ tmdbId, ...fav }) => ({ ...fav, source: 'tmdb', sourceId: tmdbId, status: 'watched' })),
+  {
+    source: 'anilist',
+    sourceId: 195516,
+    type: 'anime',
+    title: 'The Apothecary Diaries Season 3',
+    poster: null,
+    status: 'watching',
+    progressEpisode: 10,
+  },
+]
+for (const entry of DEMO_ENTRIES) {
   try {
-    await createFavorite(userId, fav.tmdbId, fav.type, fav.rating, fav.comment, fav.title, fav.poster)
-    console.log(`  + ${fav.title}`)
+    await createEntry(userId, entry)
+    console.log(`  + ${entry.title}`)
   } catch (err) {
     if (err.code !== 'P2002') throw err
-    console.log(`  = ${fav.title} (déjà en favori)`)
+    console.log(`  = ${entry.title} (déjà dans les listes)`)
   }
 }

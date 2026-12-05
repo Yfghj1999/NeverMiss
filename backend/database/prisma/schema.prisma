@@ -18,22 +18,29 @@ model User {
   passwordHash  String
   refreshToken  String?
   createdAt     DateTime  @default(now())
-  favorite      Favorite[]
+  entries       Entry[]
 }
 
-model Favorite{
-  id            Int       @id @default(autoincrement())
-  userId        Int
-  user          User      @relation(fields: [userId], references: [id])
-  tmdbId        Int
-  type          String
-  rating        Int
-  comment       String
-  createdAt     DateTime  @default(now())
-  title         String
-  poster        String?
+// Une œuvre suivie par un utilisateur, dans l'une de ses listes :
+// En cours (watching), À suivre (waiting), Déjà vu (watched).
+model Entry {
+  id               Int       @id @default(autoincrement())
+  userId           Int
+  user             User      @relation(fields: [userId], references: [id])
+  source           String    // 'tmdb' | 'anilist'
+  sourceId         Int
+  type             String    // 'movie' | 'tv' | 'anime'
+  title            String
+  poster           String?
+  status           String    // 'watching' | 'waiting' | 'watched'
+  progressSeason   Int?      // séries TMDB ; null pour un anime (une saison AniList = une œuvre)
+  progressEpisode  Int       @default(0)  // dernier épisode vu
+  rating           Int       @default(0)  // 0 à 5, 0 = pas de note
+  comment          String    @default("")
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
-  @@unique([userId, tmdbId, type])
+  @@unique([userId, source, sourceId])
 }
 // Correspondance AniList ↔ TMDB, copiée depuis la liste Fribb/anime-lists (rafraîchie tous les 7 jours).
 // Une saison d'anime sur AniList = une œuvre ; TMDB regroupe souvent plusieurs saisons :

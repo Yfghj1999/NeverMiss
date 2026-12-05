@@ -67,10 +67,14 @@ npm run test:coverage
 
 ## Ce que couvrent les tests
 
-- `database.spec.js` vérifie les fonctions d’accès aux utilisateurs, mots de passe et favoris avec SQLite.
-- `favorites.spec.js` teste les routes des favoris (`src/routes/favorites.routes.js`) avec un utilisateur simulé dans la requête : chaque requête traverse la route, `favorites.service.js` et une vraie base SQLite.
-- `auth.spec.js` vérifie, sur l’application complète (`src/app.js`), la validation, la normalisation des e-mails, l’inscription, la connexion, la protection des routes et la rotation des refresh tokens (route, `auth.service.js` et base).
-- `media.spec.js` vérifie la validation de la recherche, la transformation des résultats, le cache et les erreurs TMDB (`tmdb.service.js`) sans requête réseau réelle.
-- `app.spec.js` vérifie que les routes principales sont montées sur l’application Express (`src/app.js`), et que les erreurs sont renvoyées en JSON par `errorHandlers.js` : route inconnue (404) et corps JSON malformé (400).
+Volontairement limités à l’essentiel : ce qui casserait sans bruit.
 
-Les tests des favoris simulent `req.user` afin de tester ces routes indépendamment de la vérification JWT. `auth.spec.js` vérifie séparément l’authentification JWT et les tokens émis par les routes d’authentification.
+- `auth.spec.js` : inscription, connexion, rotation et révocation des refresh tokens, protection des routes (application complète).
+- `entries.spec.js` : routes des listes (`/me/entries`) avec un utilisateur simulé — isolation entre utilisateurs, doublon, filtre par statut, progression.
+- `media.spec.js` : routes de recherche et de fiche œuvre (codes HTTP, cache, erreurs des sources).
+- `search.spec.js` : recherche unifiée TMDB + AniList, doublons, panne d’une source.
+- `merge.spec.js` : fusion de deux sources et indice de confiance (fonctions pures).
+- `works.spec.js` : fiche œuvre vérifiée — cache, replis quand une source est en panne.
+- `mapping.spec.js`, `anilist.spec.js`, `tmdb-show.spec.js`, `tvmaze.spec.js` : correspondance AniList ↔ TMDB et normalisation des sources externes (un ou deux cas chacun).
+
+Aucune requête réseau réelle : `fetch` est simulé dans chaque test.
