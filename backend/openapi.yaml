@@ -16,8 +16,6 @@ info:
     le champ en cause : `"password : le mot de passe doit faire au moins 8 caractères"`.
 
 servers:
-  - url: https://seenflix.thomassajus.fr/api
-    description: Production (nginx transmet /api/* à l'API)
   - url: http://localhost:3000
     description: Développement local
 

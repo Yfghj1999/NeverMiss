@@ -1,10 +1,8 @@
-# SeenFlix
+# NeverMiss
 
 Application web pour rechercher des films et des séries, consulter leurs fiches
 et gérer une liste personnelle de favoris notés et commentés.
 
-- **En ligne** : https://seenflix.thomassajus.fr
-- **Documentation de l'API** : https://seenflix.thomassajus.fr/api/docs
 - **Compte de démo** : `alice@example.org` / `Passw0rd!` (créé par le script de seed)
 
 ## Fonctionnalités
@@ -35,7 +33,6 @@ et gérer une liste personnelle de favoris notés et commentés.
 ```
 
 - En **développement**, le serveur Vite redirige `/api/*` vers l'API (`localhost:3000`).
-- En **production**, nginx sert le front compilé et redirige `/api/*` vers l'API lancée par PM2.
 
 | Couche | Technologies |
 |---|---|
@@ -43,7 +40,7 @@ et gérer une liste personnelle de favoris notés et commentés.
 | Backend | Node.js, Express, jsonwebtoken, bcrypt, Zod, Vitest + Supertest |
 | Base de données | SQLite via Prisma 7 |
 | Documentation | OpenAPI 3.1 (`backend/openapi.yaml`), page générée par Redocly |
-| CI/CD | GitHub Actions (tests, couverture, lint, build) puis déploiement sur VPS (nginx + PM2) |
+| CI | GitHub Actions (tests, couverture, lint, build) |
 
 ## Structure du dépôt
 
@@ -65,7 +62,6 @@ frontend/
   src/components/     MediaCard, FavoriteModal
   src/stores/auth.js  session et renouvellement des tokens
   src/__tests__/      tests unitaires du frontend
-deploy/               script de déploiement, configuration nginx et PM2
 ```
 
 ### Parcours d'une requête dans le backend
@@ -103,8 +99,8 @@ erreur inattendue → next(err) → errorHandler → 500 { "error": "erreur serv
 ## Installation (≈ 5 minutes)
 
 ```bash
-git clone https://github.com/Yfghj1999/Sajus-Touaibi-Maigne.git
-cd Sajus-Touaibi-Maigne
+git clone https://github.com/Yfghj1999/NeverMiss.git
+cd NeverMiss
 bash setup.sh
 ```
 
@@ -177,15 +173,8 @@ et branches), la validité de la documentation, un appel réel à chaque routeur
 de l'API, puis le lint, les tests et le build du frontend.
 Le résumé de la couverture s'affiche en haut de la page de chaque run, et le rapport HTML
 complet se télécharge dans la section « Artifacts » (`coverage-backend`).
-Chaque merge sur `main` déclenche ensuite le déploiement automatique sur le VPS.
 
-## Équipe et organisation
+## Conventions
 
-| Membre | Rôle principal |
-|---|---|
-| Jonas TOUAIBI| Base de données (Prisma, SQLite), tests du backend |
-| Thomas SAJUS| API REST, authentification, intégration TMDB, déploiement |
-| Edouard MAIGNE| Frontend (Vue), design, branchement de l'API, gestion du projet, gitflow | 
-
-- Une branche par fonctionnalité, fusionnée dans `main` par une pull request relue par un autre membre
+- Une branche par fonctionnalité, fusionnée dans `main` par une pull request une fois la CI au vert
 - Messages de commit : `TYPE(scope): description` (ex. `FEAT(auth): …`, `FIX(test): …`)
