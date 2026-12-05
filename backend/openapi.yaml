@@ -877,7 +877,8 @@ components:
           type: array
           description: |
             Ce qui est déjà sorti après cette œuvre (rattrapage à l'ajout) : suites AniList sorties
-            ou en diffusion, dernière saison TMDB commencée (sauf la saison 1). Calculé à chaque appel.
+            ou en diffusion, dernière saison TMDB commencée (sauf la saison 1, et sauf pour une série
+            terminée dont la dernière saison a plus de 2 ans). Calculé à chaque appel.
           items:
             $ref: '#/components/schemas/CatchUpNotice'
         stale:
