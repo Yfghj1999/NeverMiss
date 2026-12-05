@@ -22,11 +22,13 @@ const router = createRouter({
       component: () => import('../views/AuthView.vue'),
     },
     {
-      path: '/favorites',
-      name: 'favorites',
-      component: () => import('../views/FavoritesView.vue'),
-      meta: { requiresAuth: true }, // c'est une page protégée 
+      path: '/deja-vu',
+      name: 'watched',
+      component: () => import('../views/WatchedView.vue'),
+      meta: { requiresAuth: true }, // c'est une page protégée
     },
+    // ancienne adresse de la page des favoris
+    { path: '/favorites', redirect: '/deja-vu' },
   ],
 })
 

@@ -1,4 +1,5 @@
 <script setup>
+// Page « Déjà vu » : les entrées de liste au statut watched (note et commentaire = mes goûts)
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -62,7 +63,7 @@ async function saveEdit({ rating, comment }) {
   const fav = editing.value
   modalError.value = ''
   try {
-    const res = await auth.authFetch(`/api/me/favorites/${fav.id}`, {
+    const res = await auth.authFetch(`/api/me/entries/${fav.id}`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -88,12 +89,12 @@ async function saveEdit({ rating, comment }) {
 
 function sessionExpired() {
   auth.logout()
-  router.push({ name: 'auth', query: { redirect: '/favorites' } })
+  router.push({ name: 'auth', query: { redirect: '/deja-vu' } })
 }
 
 async function loadFavorites() {
   try {
-    const res = await auth.authFetch('/api/me/favorites')
+    const res = await auth.authFetch('/api/me/entries?status=watched')
     if (res.status === 401) return sessionExpired()
     if (!res.ok) {
       error.value = `Erreur ${res.status}`
@@ -110,7 +111,7 @@ async function loadFavorites() {
 async function removeFavorite(id) {
   error.value = ''
   try {
-    const res = await auth.authFetch(`/api/me/favorites/${id}`, { method: 'DELETE' })
+    const res = await auth.authFetch(`/api/me/entries/${id}`, { method: 'DELETE' })
     if (res.status === 401) return sessionExpired()
     if (!res.ok && res.status !== 404) {
       error.value = `Erreur ${res.status}`
@@ -140,7 +141,7 @@ onMounted(loadFavorites)
 
 <template>
   <div class="page-head">
-    <h1>Mes favoris</h1>
+    <h1>Déjà vu</h1>
     <span v-if="!loading && favorites.length" class="count">{{ countLabel }}</span>
   </div>
 
@@ -153,7 +154,7 @@ onMounted(loadFavorites)
       <form class="search-bar" @submit.prevent="search">
         <input
           v-model="query"
-          placeholder="Titre d'un film ou d'une série"
+          placeholder="Titre d'un film, d'une série ou d'un anime"
           @input="search"
         />
         <button type="submit" :disabled="loading">
@@ -161,7 +162,7 @@ onMounted(loadFavorites)
         </button>
       </form>
       <div class="sort-control">
-        <select v-model="sortOrder" aria-label="Trier les favoris">
+        <select v-model="sortOrder" aria-label="Trier">
           <option value="rating-asc">Note la plus basse</option>
           <option value="rating-desc">Note la plus haute</option>
           <option value="title-asc">Ordre alphabétique A → Z</option>
@@ -171,7 +172,7 @@ onMounted(loadFavorites)
     </div>
 
     <p v-if="favorites.length === 0 && !error" class="info">
-      Aucun favori pour l'instant.
+      Rien dans Déjà vu pour l'instant.
       <RouterLink to="/search">Rechercher une œuvre →</RouterLink>
     </p>
 

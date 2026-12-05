@@ -31,14 +31,9 @@ function isJustAdded(film) {
   return justAdded.value.has(keyOf(film))
 }
 
-// clé des favoris (basés sur l'id TMDB)
+// une œuvre = sa source + son id dans la source (un id TMDB et un id AniList peuvent être égaux)
 function keyOf(film) {
-  return `${film.type}-${film.id}`
-}
-
-// clé d'affichage : un id TMDB et un id AniList peuvent être identiques
-function cardKey(film) {
-  return `${film.source}-${film.type}-${film.id}`
+  return `${film.source}-${film.id}`
 }
 
 function isFavorite(film) {
@@ -48,14 +43,14 @@ function isFavorite(film) {
 async function loadFavorites() {
   if (!auth.isLoggedIn) return
   try {
-    const res = await auth.authFetch('/api/me/favorites')
+    const res = await auth.authFetch('/api/me/entries')  // toutes les listes
     if (res.status === 401) {
       auth.logout()        // token invalide : on déconnecte, mais sans rediriger
       return
     }
     if (!res.ok) return    // pas bloquant : la recherche marche quand même
-    const favorites = await res.json()
-    favoriteKeys.value = new Set(favorites.map((f) => `${f.type}-${f.tmdbId}`))
+    const entries = await res.json()
+    favoriteKeys.value = new Set(entries.map((e) => `${e.source}-${e.sourceId}`))
   } catch {
     // pas bloquant non plus : au pire, les boutons ne sont pas grisés
   }
@@ -92,12 +87,14 @@ async function addFavorite({ rating, comment }) {
   const film = selectedFilm.value
   modalError.value = ''
   try {
-    const res = await auth.authFetch('/api/me/favorites', {
+    const res = await auth.authFetch('/api/me/entries', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        tmdbId: film.id,
+        source: film.source,
+        sourceId: film.id,
         type: film.type,
+        status: 'watched',   // ajout depuis la recherche = Déjà vu (En cours / À suivre : étapes 5 et 6)
         title: film.title,
         poster: film.poster,
         rating,
@@ -149,7 +146,7 @@ async function addFavorite({ rating, comment }) {
   <ul class="media-grid">
     <MediaCard
       v-for="film in results"
-      :key="cardKey(film)"
+      :key="keyOf(film)"
       :title="film.title"
       :poster="film.poster"
       :type="film.type"
@@ -160,7 +157,7 @@ async function addFavorite({ rating, comment }) {
       </template>
 
       <template #actions>
-        <!-- anime (AniList) : pas encore de favori (le modèle de listes arrive à l'étape 4) -->
+        <!-- anime (AniList) : lien vers sa fiche vérifiée -->
         <a
           v-if="film.source === 'anilist'"
           class="sheet-link"
@@ -170,13 +167,13 @@ async function addFavorite({ rating, comment }) {
           Voir la fiche
         </a>
         <button
-          v-else-if="auth.isLoggedIn"
+          v-if="auth.isLoggedIn"
           class="fav-button"
           :class="{ 'just-added': isJustAdded(film) }"
           :disabled="isFavorite(film)"
           @click="openModal(film)"
         >
-          {{ isJustAdded(film) ? '✓ Ajouté !' : isFavorite(film) ? 'Dans mes favoris' : '+ Favoris' }}
+          {{ isJustAdded(film) ? '✓ Ajouté !' : isFavorite(film) ? 'Dans mes listes' : '+ Déjà vu' }}
         </button>
       </template>
     </MediaCard>

@@ -18,7 +18,7 @@ async function logout() {
     <nav class="links">
       <RouterLink to="/search">Recherche</RouterLink>
       <template v-if="auth.isLoggedIn">
-        <RouterLink to="/favorites">Favoris</RouterLink>
+        <RouterLink to="/deja-vu">Déjà vu</RouterLink>
         <button class="link-button" @click="logout">Déconnexion</button>
       </template>
       <RouterLink v-else to="/auth">Connexion</RouterLink>
