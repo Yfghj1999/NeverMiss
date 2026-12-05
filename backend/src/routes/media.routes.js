@@ -1,5 +1,5 @@
 import express from 'express';
-import { searchMedia } from '../services/tmdb.service.js';
+import { searchAll } from '../services/search.service.js';
 import { getWork } from '../services/works.service.js';
 import { validate } from '../middlewares/validate.js';
 import { searchSchema, workParamsSchema } from '../schemas/media.schemas.js';
@@ -8,7 +8,7 @@ const mediaRouter = express.Router();
 
 mediaRouter.get('/search', validate({ query: searchSchema }), async (req, res, next) => {
     try {
-        const {success, msg, media} = await searchMedia(req.query.q);
+        const {success, msg, media} = await searchAll(req.query.q);
         if (!success) return res.status(502).json({error: msg});
         res.json(media);
     } catch (err) {

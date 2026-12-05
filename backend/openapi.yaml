@@ -23,7 +23,7 @@ tags:
   - name: Auth
     description: Inscription, connexion, renouvellement des tokens et déconnexion
   - name: Recherche
-    description: Recherche de films et séries (proxy TMDB avec cache de 10 min)
+    description: Recherche de films et séries (TMDB) et d'anime (AniList), cache de 10 min
   - name: Fiche œuvre
     description: Fiche d'une série vérifiée sur deux sources, avec un indice de confiance
   - name: Favoris
@@ -234,10 +234,13 @@ paths:
     get:
       tags: [Recherche]
       operationId: searchMedia
-      summary: Rechercher des films et des séries
+      summary: Rechercher des films, des séries et des anime
       description: |
-        Interroge TMDB (`search/multi`) et ne garde que les films et les séries :
-        les personnes (acteurs, réalisateurs) sont filtrées.
+        Interroge en parallèle TMDB (`search/multi`, films et séries ; les personnes sont filtrées)
+        et AniList (anime). Les résultats des deux sources sont alternés.
+        Un anime trouvé des deux côtés n'apparaît qu'une fois, dans sa version AniList :
+        liste de correspondance AniList ↔ TMDB, ou animation japonaise de même titre et même année.
+        Si une source est en panne, les résultats de l'autre sont renvoyés.
         Les réponses sont mises en cache 10 minutes par mot-clé
         (les logs du serveur indiquent si la réponse vient du cache ou non).
       security: []
@@ -269,7 +272,7 @@ paths:
               example:
                 error: 'q : paramètre q requis'
         '502':
-          description: TMDB a répondu par une erreur
+          description: TMDB et AniList ont toutes deux répondu par une erreur (message de TMDB)
           content:
             application/json:
               schema:
@@ -606,15 +609,22 @@ components:
 
     Media:
       type: object
-      required: [id, type, title]
+      required: [source, id, type, title]
       properties:
+        source:
+          type: string
+          enum: [tmdb, anilist]
+          description: Source du résultat (les anime viennent d'AniList)
+          example: tmdb
         id:
           type: integer
-          description: Identifiant TMDB (à envoyer comme `tmdbId` pour l'ajouter en favori)
+          description: |
+            Identifiant dans la source : TMDB (à envoyer comme `tmdbId` pour l'ajouter en favori)
+            ou AniList (fiche : `GET /media/anilist/{id}`)
           example: 1396
         type:
           type: string
-          enum: [movie, tv]
+          enum: [movie, tv, anime]
           example: tv
         title:
           type: string
@@ -623,12 +633,14 @@ components:
           type: string
           example: Un professeur de chimie atteint d'un cancer…
         releaseDate:
-          type: string
-          description: Date de sortie (film) ou de première diffusion (série), peut être vide
+          type: [string, 'null']
+          description: |
+            Date de sortie (film) ou de première diffusion (série, anime), peut être vide ;
+            seulement l'année (`AAAA`) quand AniList ne connaît pas la date exacte
           example: '2008-01-20'
         rating:
-          type: number
-          description: Note moyenne TMDB sur 10 (0 = pas encore notée)
+          type: [number, 'null']
+          description: Note moyenne sur 10 (TMDB ; AniList ramenée sur 10), 0 ou null = pas de note
           example: 8.9
         poster:
           type: [string, 'null']

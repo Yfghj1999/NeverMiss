@@ -43,6 +43,7 @@ describe('Recherche de médias', () => {
     expect(response.status).toBe(200)
     expect(response.body).toEqual([
       {
+        source: 'tmdb',
         id: 550,
         type: 'movie',
         title: 'Fight Club',
@@ -52,6 +53,7 @@ describe('Recherche de médias', () => {
         poster: 'https://image.tmdb.org/t/p/w500/fight-club.jpg',
       },
       {
+        source: 'tmdb',
         id: 1396,
         type: 'tv',
         title: 'Breaking Bad',
@@ -73,7 +75,8 @@ describe('Recherche de médias', () => {
     const response = await request(app).get(`/media/search?q=${query.toLowerCase()}`)
 
     expect(response.status).toBe(200)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    // un seul appel à TMDB (et un à AniList) : le 2e passage est servi par le cache
+    expect(fetchMock.mock.calls.filter(([url]) => url.includes('themoviedb')).length).toBe(1)
   })
 
   it('retourne une erreur passerelle lorsque TMDB répond par une erreur', async () => {

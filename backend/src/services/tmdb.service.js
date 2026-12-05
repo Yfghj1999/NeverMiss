@@ -1,5 +1,6 @@
 // Accès à l'API externe TMDB, avec un cache en mémoire de 10 minutes.
-// Renvoie { success: true, media } ou { success: false, msg } si TMDB répond une erreur ;
+// Renvoie { success: true, media, raw } ou { success: false, msg } si TMDB répond une erreur ;
+// raw (id → genres, langue, titre original) sert à repérer les anime en double avec AniList ;
 // une panne réseau est levée et arrive au middleware d'erreur centralisé.
 
 // cache en RAM
@@ -8,6 +9,7 @@ const TTL = 10 * 60 * 1000; // 10m * 60s * 1000ms
 
 const IMG_BASE = 'https://image.tmdb.org/t/p/w500';
 const toMedia = (m) => ({
+    source: 'tmdb',
     id: m.id,
     type: m.media_type,
     title: m.title ?? m.name,
@@ -23,7 +25,7 @@ export async function searchMedia(q) {
     const hit = cache.get(key);
     if (hit && (Date.now() - hit.time) < TTL) {
         console.log(`Temps de réponse avec cache : ${performance.now() - start} ms`);
-        return {success: true, media: hit.data};
+        return {success: true, ...hit.data};
     }
     const params = new URLSearchParams({ query: q, language: 'fr-FR' });
     const TMDBres = await fetch(`https://api.themoviedb.org/3/search/multi?${params}`, {
@@ -32,14 +34,18 @@ export async function searchMedia(q) {
 
     if (!TMDBres.ok) return {success: false, msg: `TMDB a répondu ${TMDBres.status}`};
     const data = await TMDBres.json();
-    const media = data.results
-        .filter((m) => m.media_type === 'movie' || m.media_type === 'tv')
-        .map(toMedia);
+    const works = data.results.filter((m) => m.media_type === 'movie' || m.media_type === 'tv');
+    const media = works.map(toMedia);
+    const raw = new Map(works.map((m) => [m.id, {
+        genreIds: m.genre_ids ?? [],
+        originalLanguage: m.original_language,
+        originalTitle: m.original_title ?? m.original_name,
+    }]));
     if (cache.size >= 500) cache.delete(cache.keys().next().value); // supprime la plus ancienne
     cache.delete(key);
-    cache.set(key, {data: media, time: Date.now()});
+    cache.set(key, {data: {media, raw}, time: Date.now()});
     console.log(`Temps de réponse sans cache : ${performance.now() - start} ms`);
-    return {success: true, media};
+    return {success: true, media, raw};
 }
 
 // ── Fiche d'une série TMDB, au format commun des séries (voir anilist.service.js) ──
