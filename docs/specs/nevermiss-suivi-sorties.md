@@ -69,6 +69,26 @@ Propositions **[proposé]** :
   TMDB, c'est saison + épisode.
 - **Plus tard** : mise à jour depuis le mail hebdo (lien « j'ai vu l'ép. 5 »).
 
+### Résumé du dernier épisode vu — ajouté le 05/12/2026
+
+**[décidé]** Pour chaque série ou anime en cours, je dois pouvoir **accéder au résumé du dernier
+épisode que j'ai vu** (pas du dernier sorti) : quand je reprends une série après des semaines, je
+me rappelle où j'en étais avant de lancer l'épisode suivant.
+
+```
+ [affiche] Naruto Shippuden   vu : ép. 134 / 500   366 dispo   [ ✓ ép. 135 ]
+           ▸ Résumé de l'ép. 134 : « … »            (déplié au clic)
+```
+
+Propositions **[proposé]** :
+- **Sources** : TMDB a un résumé par épisode (`/tv/{id}/season/{s}/episode/{e}`). Pour un anime, la
+  correspondance Fribb convertit l'ép. N AniList en saison + épisode TMDB (décalage) ; AniList n'a
+  pas de résumé par épisode. TVmaze (résumés en anglais) sert de secours.
+- **Langue** : résumé en français si TMDB l'a, sinon en anglais (avec la mention), sinon « pas de résumé disponible ».
+- **Pas de spoiler** : seul le résumé de l'épisode **vu** est affiché, jamais celui du suivant.
+- **Où** : sur la carte En cours (dépliable), et dans le récap hebdo (chantier 2).
+- **[ouvert]** Vérifier la proportion d'épisodes d'anime ayant un résumé en français sur TMDB (à mesurer à l'étape 5).
+
 ## 3. Prochaines étapes — feuille de route du 05/12/2026
 
 **[décidé 05/12]** Le déploiement est remis à plus tard : pour l'instant l'app tourne en local.
@@ -84,7 +104,7 @@ Développement directement sur `main` (décidé le 05/12) : chaque étape a ses 
 | 2 | Socle données | client AniList + fiche série TMDB ; liste de correspondance (Fribb) stockée en base et rafraîchie ; **fiche œuvre fusionnée** avec indice de confiance ; cache en base | — |
 | 3 | Recherche unifiée | recherche sur TMDB **et** AniList ; anime affichés depuis AniList, doublons TMDB fusionnés via la correspondance | 2 |
 | 4 | Nouveau modèle de listes | une entrée par œuvre suivie : statut (En cours / À suivre / Déjà vu), progression (saison, épisode), note, commentaire ; **migration des favoris → Déjà vu** | 2 |
-| 5 | Onglet En cours | liste triée, bouton « ✓ ép. N », rattrapage en tapant le numéro, état des sorties avec confiance | 3, 4 |
+| 5 | Onglet En cours | liste triée, bouton « ✓ ép. N », rattrapage en tapant le numéro, état des sorties avec confiance, **résumé du dernier épisode vu** | 3, 4 |
 | 6 | À suivre + Déjà vu | les deux onglets ; passages automatiques : fin → noter → Déjà vu, suite annoncée → proposer À suivre, diffusion commencée → En cours | 5 |
 | 7 | Rattrapage à l'ajout | « attention, la saison 3 est déjà sortie il y a un an » | 6 |
 
