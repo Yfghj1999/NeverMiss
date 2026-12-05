@@ -180,6 +180,9 @@ cas de panne) → cache + requêtes groupées + l'app reste utilisable si AniLis
 - **[décidé]** On ne réduit pas la vérification : **chaque œuvre est vérifiée sur AniList ET sur TMDB**.
 - **[décidé]** **Source de référence** : **AniList pour les anime**, **TMDB pour tout le reste**.
   L'autre source sert à recouper et à compléter.
+- **[décidé 05/12, plan de l'étape 2]** Source de **vérification** : **TMDB pour les anime**, **TVmaze pour le
+  reste** (AniList ne connaît que les anime). TVmaze est relié à TMDB par l'id IMDb (confiance haute).
+  Implémenté : `GET /media/:source/:id` (voir `backend/openapi.yaml`).
 - **[décidé]** Les informations en double ou contradictoires sont gérées par un **indice de confiance**.
 
 **Correspondance entre les deux bases — vérifiée** : la liste Fribb/anime-lists (39 845 entrées, mise

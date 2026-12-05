@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
 import { app } from '../src/app.js'
+import { testDatabase } from '../database/test-client.js'
 
 describe('Recherche de médias', () => {
   afterEach(() => {
@@ -157,5 +158,82 @@ describe('Recherche de médias', () => {
     expect(response.status).toBe(500)
     // message générique du middleware d'erreur centralisé (le détail reste dans les logs)
     expect(response.body.error).toBe('erreur serveur')
+  })
+})
+
+describe('Fiche œuvre', () => {
+  // Fausses réponses : AniList (référence) et liste de correspondance vide (pas de vérification)
+  const ANIME = {
+    id: 195516,
+    idMal: 61987,
+    title: { romaji: 'Kusuriya no Hitorigoto 3rd Season', english: null },
+    coverImage: { large: null },
+    status: 'RELEASING',
+    episodes: 12,
+    nextAiringEpisode: { episode: 11, airingAt: 1796997600 },
+    relations: { edges: [] },
+  }
+  const reply = (body, status = 200) => ({ ok: status < 400, status, json: async () => body })
+  const stubFetch = (anilistReply) => vi.stubGlobal('fetch', vi.fn(async (url) =>
+    url.includes('graphql.anilist.co') ? anilistReply : reply([])))
+
+  beforeEach(async () => {
+    await testDatabase.workCache.deleteMany()
+    await testDatabase.animeMapping.deleteMany()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  afterAll(async () => {
+    await testDatabase.$disconnect()
+  })
+
+  it('renvoie la fiche fusionnée', async () => {
+    stubFetch(reply({ data: { Media: ANIME } }))
+
+    const response = await request(app).get('/media/anilist/195516')
+
+    expect(response.status).toBe(200)
+    expect(response.body).toMatchObject({
+      source: 'anilist',
+      id: 195516,
+      nextEpisode: { confidence: 'normal', value: { number: 11 } },
+      checkedWith: null,
+    })
+  })
+
+  it('source inconnue → 400', async () => {
+    const response = await request(app).get('/media/imdb/1')
+
+    expect(response.status).toBe(400)
+    expect(response.body.error).toMatch(/^source : /)
+  })
+
+  it('id non numérique → 400', async () => {
+    const response = await request(app).get('/media/tmdb/abc')
+
+    expect(response.status).toBe(400)
+    expect(response.body.error).toMatch(/^id : /)
+  })
+
+  it('œuvre inconnue → 404', async () => {
+    stubFetch(reply({ data: { Media: null } }, 404))
+
+    const response = await request(app).get('/media/anilist/999999999')
+
+    expect(response.status).toBe(404)
+    expect(response.body.error).toBe('œuvre AniList introuvable')
+  })
+
+  it('source en panne sans cache → 502', async () => {
+    stubFetch(reply({}, 429))
+
+    const response = await request(app).get('/media/anilist/195516')
+
+    expect(response.status).toBe(502)
+    expect(response.body.error).toBe('AniList a répondu 429')
   })
 })

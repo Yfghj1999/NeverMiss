@@ -9,6 +9,8 @@ et gérer une liste personnelle de favoris notés et commentés.
 
 - Inscription et connexion (JWT : access token de 15 min + refresh token de 7 jours, renouvelé automatiquement)
 - Recherche de films et séries via TMDB, avec cache serveur de 10 min
+- Fiche d'une série vérifiée sur deux sources (`GET /media/:source/:id`) : anime sur AniList + TMDB,
+  séries sur TMDB + TVmaze, avec un indice de confiance par info (cache en base de 6 h)
 - Favoris : ajout avec note sur 5 et commentaire, modification, suppression
 - Pages protégées : redirection vers la connexion si la session a expiré
 
@@ -68,7 +70,12 @@ frontend/
 
 ```
 requête → authenticate / validate → routes/ → services/ → database/ (Prisma → SQLite)
-                                                    └──→ API TMDB (tmdb.service, cache 10 min)
+                                                    ├──→ API TMDB (tmdb.service, cache 10 min)
+                                                    └──→ fiche œuvre (works.service, cache 6 h en base)
+                                                           ├─ AniList (anilist.service)  ┐ fusion +
+                                                           ├─ TMDB (tmdb.service)        ├ indice de
+                                                           ├─ TVmaze (tvmaze.service)    ┘ confiance
+                                                           └─ correspondance AniList↔TMDB (mapping.service, liste Fribb)
 
 route inconnue    → notFound                 → 404 { "error": "route introuvable : ..." }
 JSON malformé     → errorHandler             → 400 { "error": "corps de requête : JSON invalide" }

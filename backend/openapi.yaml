@@ -24,6 +24,8 @@ tags:
     description: Inscription, connexion, renouvellement des tokens et déconnexion
   - name: Recherche
     description: Recherche de films et séries (proxy TMDB avec cache de 10 min)
+  - name: Fiche œuvre
+    description: Fiche d'une série vérifiée sur deux sources, avec un indice de confiance
   - name: Favoris
     description: Liste personnelle de l'utilisateur connecté (token requis)
 
@@ -274,6 +276,70 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 error: TMDB a répondu 401
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /media/{source}/{id}:
+    get:
+      tags: [Fiche œuvre]
+      operationId: getWork
+      summary: Fiche d'une série vérifiée sur deux sources
+      description: |
+        - **Anime** (`source=anilist`) : référence AniList, vérifiée sur TMDB grâce à la liste
+          de correspondance Fribb/anime-lists (numéros d'épisodes convertis).
+        - **Série** (`source=tmdb`) : référence TMDB, vérifiée sur TVmaze grâce à l'id IMDb.
+
+        Le prochain et le dernier épisode portent un indice de confiance
+        (`confirmed`, `normal`, `unconfirmed`, `conflict`). Fiche en cache 6 h ; si la source de
+        référence ne répond pas, la dernière fiche connue est renvoyée avec `stale: true`.
+      security: []
+      parameters:
+        - name: source
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [anilist, tmdb]
+          example: anilist
+        - name: id
+          in: path
+          required: true
+          description: Identifiant AniList (anime) ou TMDB (série)
+          schema:
+            type: integer
+            minimum: 1
+          example: 195516
+      responses:
+        '200':
+          description: Fiche fusionnée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Work'
+        '400':
+          description: Source inconnue ou identifiant invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: 'source : Option invalide : une valeur parmi "anilist"|"tmdb" attendue'
+        '404':
+          description: Œuvre introuvable sur la source de référence
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: œuvre AniList introuvable
+        '502':
+          description: La source de référence a répondu par une erreur et aucune fiche n'est en cache
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: AniList a répondu 429
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -569,6 +635,96 @@ components:
           format: uri
           description: URL de l'affiche, `null` si l'œuvre n'en a pas
           example: https://image.tmdb.org/t/p/w500/ggFHVNu6YYI5L9pCfOacjizRGt.jpg
+
+    Episode:
+      type: object
+      required: [season, number]
+      properties:
+        season:
+          type: [integer, 'null']
+          description: Saison (toujours `null` pour un anime AniList, où une saison = une œuvre)
+          example: null
+        number:
+          type: integer
+          example: 11
+        airsAt:
+          type: string
+          format: date-time
+          description: Date de diffusion (prochain épisode)
+          example: '2026-12-11T14:00:00.000Z'
+
+    EpisodeInfo:
+      type: object
+      required: [value, confidence, other]
+      properties:
+        value:
+          oneOf:
+            - $ref: '#/components/schemas/Episode'
+            - type: 'null'
+        confidence:
+          type: string
+          enum: [confirmed, normal, unconfirmed, conflict]
+          description: |
+            `confirmed` : les deux sources sont d'accord ·
+            `normal` : seule la référence a l'info ·
+            `unconfirmed` : seule la source de vérification a l'info (à confirmer) ·
+            `conflict` : désaccord, la valeur de la référence est gardée et l'autre est dans `other`
+        other:
+          oneOf:
+            - $ref: '#/components/schemas/Episode'
+            - type: 'null'
+
+    Work:
+      type: object
+      required: [source, id, title, status, nextEpisode, lastEpisode, sequels, checkedWith]
+      properties:
+        source:
+          type: string
+          enum: [anilist, tmdb]
+        id:
+          type: integer
+          example: 195516
+        title:
+          type: string
+          example: Kusuriya no Hitorigoto 3rd Season
+        poster:
+          type: [string, 'null']
+        status:
+          type: string
+          enum: [upcoming, airing, finished, paused, unknown]
+        episodes:
+          type: [integer, 'null']
+          description: Nombre total d'épisodes, s'il est connu
+        nextEpisode:
+          $ref: '#/components/schemas/EpisodeInfo'
+        lastEpisode:
+          $ref: '#/components/schemas/EpisodeInfo'
+        sequels:
+          type: array
+          description: Suites connues (anime seulement), y compris seulement annoncées
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              title: { type: string }
+              status: { type: string, example: NOT_YET_RELEASED }
+              startYear: { type: [integer, 'null'] }
+        checkedWith:
+          description: Source qui a servi à vérifier, `null` si aucune vérification n'a été possible
+          oneOf:
+            - type: object
+              properties:
+                source: { type: string, enum: [tmdb, tvmaze] }
+                id: { type: integer }
+                match: { type: string, enum: [high] }
+            - type: 'null'
+        anilistIds:
+          type: array
+          items: { type: integer }
+          description: Fiche TMDB d'un anime seulement — ses œuvres AniList (une par saison)
+        stale:
+          type: boolean
+          description: Présent quand la source ne répondait pas et que la dernière fiche connue est renvoyée
 
     Favorite:
       type: object
