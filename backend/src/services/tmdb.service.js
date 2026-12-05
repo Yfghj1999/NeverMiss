@@ -41,3 +41,46 @@ export async function searchMedia(q) {
     console.log(`Temps de réponse sans cache : ${performance.now() - start} ms`);
     return {success: true, media};
 }
+
+// ── Fiche d'une série TMDB, au format commun des séries (voir anilist.service.js) ──
+// Renvoie { success: true, show } ou { success: false, reason: 'not_found' | 'upstream', msg }.
+
+const TV_STATUS = {
+    'Returning Series': 'airing',
+    'Planned': 'upcoming',
+    'In Production': 'upcoming',
+    'Pilot': 'upcoming',
+    'Ended': 'finished',
+    'Canceled': 'finished',
+};
+
+// Épisode TMDB → { season, number, ... } ; la date TMDB n'a pas d'heure (minuit UTC)
+const toEpisode = (e) => ({ season: e.season_number, number: e.episode_number });
+
+export async function getTvShow(tmdbId) {
+    const params = new URLSearchParams({ language: 'fr-FR', append_to_response: 'external_ids' });
+    const res = await fetch(`https://api.themoviedb.org/3/tv/${tmdbId}?${params}`, {
+        headers: {Authorization: `Bearer ${process.env.API_READ_ACCESS_TOKEN}`}
+    });
+    if (res.status === 404) return { success: false, reason: 'not_found', msg: 'série TMDB introuvable' };
+    if (!res.ok) return { success: false, reason: 'upstream', msg: `TMDB a répondu ${res.status}` };
+    const s = await res.json();
+    const next = s.next_episode_to_air;
+    const last = s.last_episode_to_air;
+    return {
+        success: true,
+        show: {
+            source: 'tmdb',
+            id: s.id,
+            title: s.name,
+            poster: s.poster_path ? IMG_BASE + s.poster_path : null,
+            status: TV_STATUS[s.status] ?? 'unknown',
+            episodes: s.number_of_episodes ?? null,
+            // pas de résumé pour l'épisode à venir : pas de spoiler
+            nextEpisode: next ? { ...toEpisode(next), airsAt: new Date(next.air_date).toISOString() } : null,
+            lastEpisode: last ? { ...toEpisode(last), overview: last.overview } : null,
+            sequels: [],
+            externalIds: { imdb: s.external_ids?.imdb_id ?? undefined },
+        },
+    };
+}
