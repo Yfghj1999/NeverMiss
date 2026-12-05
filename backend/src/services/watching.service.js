@@ -14,7 +14,11 @@ function animeProgress(p, work) {
     const next = finished ? null : { season: null, number: p + 1 };
     if (!work) return { available: null, next };
     const last = work.lastEpisode?.value;
-    return { available: last ? Math.max(0, last.number - p) : 0, next };
+    if (last) return { available: Math.max(0, last.number - p), next };
+    // Dernier épisode inconnu : 0 si l'anime n'a pas commencé, sinon « on ne sait pas » (null).
+    // AniList ne le donne pas pour un anime en diffusion sans planning, en pause, ou terminé sans
+    // nombre d'épisodes : mieux vaut garder le bouton que d'afficher « à jour » à tort (spec §5).
+    return { available: work.status === 'upcoming' ? 0 : null, next };
 }
 
 // Série TMDB : saison + épisode ; au bout d'une saison, le suivant est l'ép. 1 de la saison d'après
@@ -92,6 +96,13 @@ async function loadWork(entry) {
     }
 }
 
+// A démarré : des épisodes sortis à voir ; ou un anime qui n'est plus « à venir » mais dont AniList
+// ne donne pas le dernier épisode (available null avec une fiche). Sans fiche : on ne bouge rien.
+function hasStarted({ entry, work, progress }) {
+    if (progress?.available > 0) return true;
+    return entry.type === 'anime' && Boolean(work) && progress.available === null;
+}
+
 // Fiches chargées en parallèle (en cache 6 h : le plus souvent, aucun appel externe)
 async function loadItems(entries) {
     return Promise.all(entries.map(async (entry) => {
@@ -111,7 +122,7 @@ async function loadItems(entries) {
  */
 export async function getWaiting(userId) {
     const items = await loadItems(await db.getEntriesByUserId(userId, 'waiting'));
-    const started = items.filter((item) => item.progress?.available > 0);
+    const started = items.filter(hasStarted);
     await Promise.all(started.map((item) => db.updateEntry(userId, item.entry.id, { status: 'watching' })));
     return sortWatching(items.filter((item) => !started.includes(item)));
 }

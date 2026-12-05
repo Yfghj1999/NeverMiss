@@ -37,7 +37,10 @@ function sessionExpired() {
   router.push({ name: 'auth', query: { redirect: '/en-cours' } })
 }
 
-async function load() {
+// keepOrder : après un clic, on garde l'ordre affiché. Sinon l'œuvre cochée change de place
+// (le back trie par dernière modification) et un 2e clic au même endroit cocherait une autre œuvre.
+// Le tri du back s'applique au prochain chargement de la page.
+async function load(keepOrder = false) {
   try {
     const res = await auth.authFetch('/api/me/watching')
     if (res.status === 401) return sessionExpired()
@@ -45,7 +48,13 @@ async function load() {
       error.value = `Erreur ${res.status}`
       return
     }
-    items.value = await res.json()
+    const fresh = await res.json()
+    if (keepOrder) {
+      const position = new Map(items.value.map((item, index) => [item.entry.id, index]))
+      const placeOf = (item) => position.get(item.entry.id) ?? Number.MAX_SAFE_INTEGER  // nouvelles à la fin
+      fresh.sort((a, b) => placeOf(a) - placeOf(b))
+    }
+    items.value = fresh
   } catch (e) {
     error.value = e.message
   } finally {
@@ -101,7 +110,7 @@ async function saveProgress(entry, season, episode) {
     // le résumé affiché était celui de l'ancien épisode : on l'oublie
     delete summaries.value[entry.id]
     openSummaries.value.delete(entry.id)
-    await load()                     // le back recalcule progression et ordre
+    await load(true)                 // le back recalcule la progression ; l'ordre affiché ne bouge pas
   } catch (e) {
     error.value = e.message
   } finally {
@@ -332,6 +341,8 @@ async function toggleSummary({ entry }) {
   <FavoriteModal
     v-if="rating"
     :film="rating.entry"
+    :initial-rating="rating.entry.rating"
+    :initial-comment="rating.entry.comment"
     submit-label="Ajouter à Déjà vu"
     :error="modalError"
     @submit="saveRating"

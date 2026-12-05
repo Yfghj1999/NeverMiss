@@ -31,6 +31,15 @@ describe('Progression En cours', () => {
     expect(progress.next).toEqual({ season: null, number: 11 })
   })
 
+  it('anime sans dernier épisode connu : bouton gardé, jamais terminé', () => {
+    // AniList : en diffusion sans prochain épisode programmé, ou terminé sans nombre d'épisodes
+    const airing = computeProgress(anime(11), work({ last: null, status: 'airing' }))
+    const finished = computeProgress(anime(0), work({ last: null, status: 'finished' }))
+
+    expect(airing).toEqual({ available: null, next: { season: null, number: 12 }, finished: false })
+    expect(finished.finished).toBe(false)
+  })
+
   it('série : passe à la saison suivante', () => {
     const entry = { type: 'tv', progressSeason: 1, progressEpisode: 10 }
     const seasons = [{ number: 1, episodes: 10 }, { number: 2, episodes: 8 }]
@@ -120,7 +129,9 @@ describe('Routes GET /me/watching et /me/waiting', () => {
     const waiting = { type: 'anime', source: 'anilist', status: 'waiting', progressEpisode: 0 }
     const started = await createEntry(userId, { ...waiting, sourceId: 1, title: 'Suite sortie' })
     await createEntry(userId, { ...waiting, sourceId: 2, title: 'Suite annoncée' })
+    await createEntry(userId, { ...waiting, sourceId: 3, title: 'Suite sans planning' })
     stubAnilist({
+      3: anilistMedia(3, 'RELEASING', null), // en diffusion, mais AniList ne donne pas le prochain épisode
       1: anilistMedia(1, 'RELEASING', { episode: 2, airingAt: 1796997600 }), // l'ép. 1 est sorti
       2: anilistMedia(2, 'NOT_YET_RELEASED', null),
     })
@@ -131,7 +142,7 @@ describe('Routes GET /me/watching et /me/waiting', () => {
     const watching = await request(app).get('/me/watching')
     const stillWaiting = await request(app).get('/me/waiting')
 
-    expect(watching.body.map((i) => i.entry.title)).toEqual(['Suite sortie'])
+    expect(watching.body.map((i) => i.entry.title).sort()).toEqual(['Suite sans planning', 'Suite sortie'])
     expect(stillWaiting.body.map((i) => i.entry.title)).toEqual(['Suite annoncée'])
     const row = await testDatabase.entry.findUnique({ where: { id: started.id } })
     expect(row.status).toBe('watching')
