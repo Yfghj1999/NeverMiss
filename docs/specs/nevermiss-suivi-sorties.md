@@ -75,7 +75,7 @@ Propositions **[proposé]** :
 Conséquence : pas de tâche de nuit ni de mails tant qu'il n'y a pas d'hébergement. Les données sont
 **rafraîchies à l'ouverture de l'app** (si la dernière vérification date de plus de quelques heures).
 
-Chaque étape = une branche + une PR, avec ses tests, CI au vert avant de fusionner.
+Développement directement sur `main` (décidé le 05/12) : chaque étape a ses tests, et la CI tourne à chaque push.
 
 | # | Étape | Contenu | Dépend de |
 |---|---|---|---|
