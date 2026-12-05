@@ -74,3 +74,65 @@ export async function getAnime(anilistId) {
     if (!data?.Media) return { success: false, reason: 'not_found', msg: 'œuvre AniList introuvable' };
     return { success: true, show: toShow(data.Media) };
 }
+
+// ── Recherche d'anime (pour la recherche unifiée), avec cache mémoire de 10 min ──
+// Renvoie { success: true, media, titles } ou { success: false, msg }.
+// `titles` (id → titres anglais/romaji) sert à repérer les doublons côté TMDB.
+
+const SEARCH_QUERY = `
+query ($q: String) {
+  Page(perPage: 10) {
+    media(search: $q, type: ANIME, sort: SEARCH_MATCH) {
+      id
+      title { romaji english }
+      coverImage { large }
+      startDate { year month day }
+      averageScore
+      description(asHtml: false)
+    }
+  }
+}`;
+
+const searchCache = new Map();
+const SEARCH_TTL = 10 * 60 * 1000; // 10 min, comme la recherche TMDB
+
+const pad = (n) => String(n).padStart(2, '0');
+// 'AAAA-MM-JJ' si la date est complète, 'AAAA' si seule l'année est connue
+function toReleaseDate({ year, month, day } = {}) {
+    if (!year) return null;
+    return month && day ? `${year}-${pad(month)}-${pad(day)}` : String(year);
+}
+
+const toSearchResult = (m) => ({
+    source: 'anilist',
+    id: m.id,
+    type: 'anime',
+    title: m.title.english ?? m.title.romaji,
+    overview: (m.description ?? '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(),
+    releaseDate: toReleaseDate(m.startDate),
+    rating: m.averageScore ? m.averageScore / 10 : null, // AniList note sur 100, on affiche sur 10
+    poster: m.coverImage?.large ?? null,
+});
+
+export async function searchAnime(q) {
+    const key = q.toLowerCase();
+    const hit = searchCache.get(key);
+    if (hit && Date.now() - hit.time < SEARCH_TTL) return { success: true, ...hit.data };
+
+    const response = await fetch(ANILIST_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ query: SEARCH_QUERY, variables: { q } }),
+        signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return { success: false, msg: `AniList a répondu ${response.status}` };
+    const { data } = await response.json();
+    const list = data?.Page?.media ?? [];
+    const result = {
+        media: list.map(toSearchResult),
+        titles: new Map(list.map((m) => [m.id, [m.title.english, m.title.romaji].filter(Boolean)])),
+    };
+    if (searchCache.size >= 500) searchCache.delete(searchCache.keys().next().value); // la plus ancienne
+    searchCache.set(key, { data: result, time: Date.now() });
+    return { success: true, ...result };
+}

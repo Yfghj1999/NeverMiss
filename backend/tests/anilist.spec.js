@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getAnime } from '../src/services/anilist.service.js'
+import { getAnime, searchAnime } from '../src/services/anilist.service.js'
 
 // Réponses inspirées des vraies données AniList vérifiées le 05/12/2026
 const media = (overrides) => ({
@@ -69,5 +69,41 @@ describe('Service AniList', () => {
     expect(show.sequels).toEqual([
       { id: 209939, title: 'Sousou no Frieren 3rd Season', status: 'NOT_YET_RELEASED', startYear: 2027 },
     ])
+  })
+
+  it('normalise les résultats d’une recherche', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: {
+          Page: {
+            media: [{
+              id: 154587,
+              title: { romaji: 'Sousou no Frieren', english: null },
+              coverImage: { large: 'https://img.anili.st/frieren.jpg' },
+              startDate: { year: 2023, month: 9, day: 29 },
+              averageScore: 90,
+              description: 'Une elfe<br>voyage.',
+            }],
+          },
+        },
+      }),
+    }))
+
+    const result = await searchAnime('frieren-normalise')
+
+    expect(result.success).toBe(true)
+    expect(result.media).toEqual([{
+      source: 'anilist',
+      id: 154587,
+      type: 'anime',
+      title: 'Sousou no Frieren',
+      overview: 'Une elfe voyage.',
+      releaseDate: '2023-09-29',
+      rating: 9,
+      poster: 'https://img.anili.st/frieren.jpg',
+    }])
+    expect(result.titles.get(154587)).toEqual(['Sousou no Frieren'])
   })
 })
