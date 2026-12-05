@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import request from 'supertest'
 import { app } from '../src/app.js'
 
-describe('API SeenFlix', () => {
+describe('API NeverMiss', () => {
   it('expose la route de recherche de médias', async () => {
     const response = await request(app).get('/media/search')
 

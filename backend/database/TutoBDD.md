@@ -1,7 +1,7 @@
 # Tutoriel base de données — Prisma / SQLite
 
 Ce tutoriel explique comment installer, lancer et utiliser la base de données
-du projet SeenFlix depuis le dossier `backend/database`.
+du projet NeverMiss depuis le dossier `backend/database`.
 
 ## 1. Prérequis
 

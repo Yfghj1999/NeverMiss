@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installation complète de SeenFlix en local.
+# Installation complète de NeverMiss en local.
 # Usage (depuis la racine du dépôt ; Git Bash sous Windows) : bash setup.sh
 # Relançable sans risque : les .env existants sont conservés, le seed ne crée pas de doublons.
 set -euo pipefail          # la moindre erreur arrête le script

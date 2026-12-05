@@ -5,7 +5,7 @@ const auth = useAuthStore()
 </script>
 <template>
   <section class="hero">
-    <h1>SeenFlix</h1>
+    <h1>NeverMiss</h1>
     <p>Recherche des films et séries, et garde tes favoris.</p>
     <div class="cta">
       <!-- des liens (on change de page) qui ont l'apparence de boutons -->

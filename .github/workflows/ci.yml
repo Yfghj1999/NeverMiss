@@ -83,7 +83,7 @@ jobs:
             [ "$got" = "$want" ] || { cat res.json; exit 1; }
           }
           J='Content-Type: application/json'
-          CREDS='{"email":"ci@seenflix.test","password":"ci-password"}'
+          CREDS='{"email":"ci@nevermiss.test","password":"ci-password"}'
 
           check 400 $API/media/search                                   # /media monté
           check 201 -X POST -H "$J" -d "$CREDS" $API/auth/register      # /auth monté + écriture en base

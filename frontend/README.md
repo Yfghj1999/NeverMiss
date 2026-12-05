@@ -1,4 +1,4 @@
-# SeenFlix — frontend
+# NeverMiss — frontend
 
 Application Vue 3 (Vite, Vue Router, Pinia). L'installation complète du projet et son
 architecture sont décrites dans le [README principal](../README.md).

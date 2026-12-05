@@ -13,7 +13,7 @@ async function logout() {
 
 <template>
   <header class="topbar">
-    <RouterLink to="/" class="logo">SeenFlix</RouterLink>
+    <RouterLink to="/" class="logo">NeverMiss</RouterLink>
 
     <nav class="links">
       <RouterLink to="/search">Recherche</RouterLink>

@@ -1,10 +1,10 @@
 openapi: 3.1.0
 
 info:
-  title: SeenFlix API
+  title: NeverMiss API
   version: 1.0.0
   description: |
-    API de SeenFlix : comptes utilisateurs, recherche de films et séries (via TMDB)
+    API de NeverMiss : comptes utilisateurs, recherche de films et séries (via TMDB)
     et gestion d'une liste personnelle de favoris.
 
     **Authentification** : `POST /auth/login` renvoie un `accessToken` (15 min) et un

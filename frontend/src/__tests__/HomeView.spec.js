@@ -24,10 +24,10 @@ describe('HomeView', () => {
     await router.isReady()
   })
 
-  it('affiche la présentation de SeenFlix', () => {
+  it('affiche la présentation de NeverMiss', () => {
     const wrapper = mount(HomeView, { global: { plugins: [pinia, router] } })
 
-    expect(wrapper.find('h1').text()).toBe('SeenFlix')
+    expect(wrapper.find('h1').text()).toBe('NeverMiss')
     expect(wrapper.find('p').text()).toBe(
       'Recherche des films et séries, et garde tes favoris.',
     )

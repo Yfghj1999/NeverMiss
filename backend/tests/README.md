@@ -1,6 +1,6 @@
 # Tests backend et base SQLite dédiée
 
-Les tests backend utilisent Vitest. Les tests qui vérifient les opérations Prisma travaillent sur `backend/tests/seenflix-test.db`, une base distincte de la base de développement. La configuration Vitest impose cette base aux tests, même si `DATABASE_URL` pointe vers une autre base.
+Les tests backend utilisent Vitest. Les tests qui vérifient les opérations Prisma travaillent sur `backend/tests/nevermiss-test.db`, une base distincte de la base de développement. La configuration Vitest impose cette base aux tests, même si `DATABASE_URL` pointe vers une autre base.
 
 ## Préparer l’environnement
 
@@ -36,18 +36,18 @@ npm run test:watch
 
 ## Réinitialiser la base de test
 
-Arrêtez les tests, puis supprimez uniquement le fichier `backend/tests/seenflix-test.db`. La prochaine commande `npm test` le recréera à partir du schéma Prisma.
+Arrêtez les tests, puis supprimez uniquement le fichier `backend/tests/nevermiss-test.db`. La prochaine commande `npm test` le recréera à partir du schéma Prisma.
 
 Sous macOS ou Linux :
 
 ```bash
-rm tests/seenflix-test.db
+rm tests/nevermiss-test.db
 ```
 
 Sous PowerShell :
 
 ```powershell
-Remove-Item tests/seenflix-test.db
+Remove-Item tests/nevermiss-test.db
 ```
 
 Ne remplacez pas ce chemin par celui de `backend/database/dev.db` : ce dernier contient la base locale de développement.

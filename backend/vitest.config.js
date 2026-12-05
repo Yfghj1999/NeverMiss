@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config'
 import { fileURLToPath } from 'node:url'
 
-process.env.DATABASE_URL = `file:${fileURLToPath(new URL('./tests/seenflix-test.db', import.meta.url))}`
+process.env.DATABASE_URL = `file:${fileURLToPath(new URL('./tests/nevermiss-test.db', import.meta.url))}`
 const databaseSource = fileURLToPath(new URL('./database/database.js', import.meta.url))
 
 export default defineConfig({
