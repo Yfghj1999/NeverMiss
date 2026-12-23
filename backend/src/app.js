@@ -15,7 +15,7 @@ app.use(express.json());
 app.use(cors());
 // Documentation de l'API : page HTML autonome générée depuis openapi.yaml (npm run docs:build).
 // sendFile plutôt que express.static : static redirige /docs vers /docs/, ce qui casse
-// en production derrière nginx (la redirection perdrait le préfixe /api).
+// en production derrière le préfixe /api (la redirection perdrait ce préfixe).
 app.get('/docs', (req, res) => {
     res.sendFile(path.join(import.meta.dirname, '..', 'docs', 'index.html'));
 });

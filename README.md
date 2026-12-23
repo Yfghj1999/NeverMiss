@@ -182,6 +182,42 @@ La documentation de l'API est sur http://localhost:3000/docs.
 | `EADDRINUSE` | Le port est déjà utilisé : arrêter l'autre serveur ou changer `PORT` |
 | Tests : `Cannot read properties of undefined (reading 'config')` sur chaque fichier (Windows) | Terminal ouvert dans `c:\…` en minuscule : `cd C:\…ackend` (C majuscule) puis relancer |
 
+## Mise en ligne (alwaysdata)
+
+NeverMiss tourne sur https://nevermiss.emaigne.fr, compte alwaysdata `artisan-tech`.
+Un seul site Node sert tout : l'API sous `/api` et le front construit (`frontend/dist`)
+pour les autres adresses (`backend/src/site.js`, activé par `NODE_ENV=production`).
+
+**Sur le serveur** (`ssh artisan-tech@ssh-artisan-tech.alwaysdata.net`) :
+
+| Chemin | Rôle |
+|---|---|
+| `~/nevermiss/` | le dépôt (clone en HTTPS, mis à jour par `git pull`) |
+| `~/nevermiss/.env` | secrets JWT, clé TMDB, `BACKUP_DIR` ; pas de `PORT` (fourni par alwaysdata) |
+| `~/nevermiss/backend/database/.env` | `DATABASE_URL="file:/home/artisan-tech/data/nevermiss.db"` |
+| `~/data/nevermiss.db` | la base, hors du dépôt : aucun `git pull` ne la touche |
+| `~/data/backups/` | une sauvegarde par jour, les 7 dernières gardées |
+| `~/.nevermiss-deploy` | `ALWAYSDATA_API_KEY` et `ALWAYSDATA_SITE_ID`, pour redémarrer le site |
+
+**Réglages alwaysdata** :
+
+- site Node.js, adresse `nevermiss.emaigne.fr`, commande
+  `node /home/artisan-tech/nevermiss/backend/src/server.js`, variable `NODE_ENV=production`, HTTPS forcé ;
+- tâche planifiée chaque jour à 3 h 50 : `node /home/artisan-tech/nevermiss/backend/src/jobs/backup.js`.
+
+**Déployer** une nouvelle version : pousser `main`, puis depuis la racine du dépôt (Git Bash)
+
+```bash
+bash deploy.sh
+```
+
+Le script refuse de partir si `main` local diffère de `origin/main`, puis sur le serveur :
+`git pull` → dépendances → sauvegarde de la base → migrations → build du front → redémarrage.
+Il s'arrête à la première erreur.
+
+⚠️ Ne **jamais** lancer `npm run seed` ni `npm run db:reset` sur le serveur : pas de compte
+de démo en production, et `db:reset` efface la base.
+
 ## Tests et qualité
 
 La CI (GitHub Actions) vérifie à chaque push : les migrations sur une base vierge,
