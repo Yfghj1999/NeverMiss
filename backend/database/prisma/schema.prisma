@@ -18,6 +18,10 @@ model User {
   passwordHash  String
   refreshToken  String?
   createdAt     DateTime  @default(now())
+  // Mails (livrable 3) : réglages par compte, et jeton secret du lien de désinscription (sans connexion)
+  alertsEnabled    Boolean  @default(true)
+  recapEnabled     Boolean  @default(true)
+  unsubscribeToken String?  @unique
   entries       Entry[]
   events        Event[]
 }
@@ -91,6 +95,7 @@ model Event {
   ref        String    @default("")  // numéro de saison ou jour concerné (AAAA-MM-JJ)
   data       String    // détails en JSON (titre, date, confiance...)
   createdAt  DateTime  @default(now())
+  sentAt     DateTime? // vide = pas encore envoyé par mail (retenté la nuit suivante en cas d'échec)
 
   @@unique([userId, type, source, sourceId, ref])
 }

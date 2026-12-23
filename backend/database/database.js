@@ -3,6 +3,7 @@ import dotenv from 'dotenv'
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3'
 import { PrismaClient } from './generated/prisma/client.ts'
 import bcrypt from 'bcrypt'
+import crypto from 'node:crypto'
 
 dotenv.config({ path: path.join(import.meta.dirname, '.env') })
 
@@ -36,6 +37,8 @@ export async function createUser(email, password) {
         data: {
             email,
             passwordHash,
+            // jeton secret du lien de désinscription des mails (aucune connexion demandée)
+            unsubscribeToken: crypto.randomBytes(24).toString('hex'),
         },
     });
     return user.id;
