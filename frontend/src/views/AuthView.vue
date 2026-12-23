@@ -66,7 +66,7 @@ async function register() {
 </script>
 
 <template>
-  <section class="auth">
+  <section class="card auth">
     <!-- ---- Connexion ---- -->
     <template v-if="mode === 'login'">
       <h1>Connexion</h1>
@@ -92,7 +92,7 @@ async function register() {
       <p v-if="error" class="error">{{ error }}</p>
       <p class="switch">
         Pas encore de compte ?
-        <button type="button" class="link-button" @click="switchMode">Créer un compte</button>
+        <button type="button" class="link-like switch-link" @click="switchMode">Créer un compte</button>
       </p>
     </template>
 
@@ -121,48 +121,50 @@ async function register() {
       <p v-if="registerError" class="error">{{ registerError }}</p>
       <p class="switch">
         Déjà un compte ?
-        <button type="button" class="link-button" @click="switchMode">Se connecter</button>
+        <button type="button" class="link-like switch-link" @click="switchMode">Se connecter</button>
       </p>
     </template>
   </section>
 </template>
 
 <style scoped>
-/* Panneau centré, même fond que les cartes */
+/* Carte centrée */
 .auth {
   max-width: 400px;
-  margin: 3rem auto 0;
-  padding: 2rem;
-  background: var(--surface);
+  margin: clamp(1.5rem, 8vh, 4rem) auto 0;
+  padding: 1.75rem 1.5rem;
 }
 
-/* Champs et bouton empilés et collés, comme les cartes :
-   la bordure --bg des inputs (main.css) dessine le trait sombre entre eux */
+.auth h1 {
+  margin: 0 0 1.25rem;
+  font-size: 1.5rem;
+}
+
+/* Champs et bouton empilés */
 .stack {
   display: flex;
   flex-direction: column;
+  gap: 0.6rem;
 }
 
 .stack input {
-  background: var(--bg);         /* sinon même couleur que le panneau : champ invisible */
+  background: var(--bg);         /* sinon même couleur que la carte : champ peu visible */
+  min-height: 46px;
+}
+
+.stack button {
+  min-height: 46px;
+  margin-top: 0.4rem;
 }
 
 .switch {
-  margin: 1.5rem 0 0;
+  margin: 1.25rem 0 0;
   color: var(--text-muted);
+  font-size: 0.9rem;
 }
 
-/* Bouton qui ressemble à un lien (même principe que Déconnexion dans la nav) */
-.link-button {
+.switch-link {
   padding: 0;
-  border: none;
-  background: none;
-  color: var(--accent-text);
-  font-weight: normal;
-}
-
-.link-button:hover {
-  background: none;
-  text-decoration: underline;
+  color: var(--accent-soft);
 }
 </style>
