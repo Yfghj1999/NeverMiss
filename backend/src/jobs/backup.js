@@ -10,32 +10,46 @@ import { backupTo } from '../../database/database.js';
 export const BACKUP_DIR = process.env.BACKUP_DIR || path.join(os.homedir(), 'data', 'backups');
 
 // Seuls les fichiers nommés ainsi sont des sauvegardes : le ménage ne touche à rien d'autre.
-const BACKUP_NAME = /^nevermiss-\d{4}-\d{2}-\d{2}\.db$/;
+// nevermiss-AAAA-MM-JJ-HHMMSS.db (heure UTC) : la nuit et un déploiement le même jour
+// donnent deux fichiers, la copie d'avant migration n'écrase jamais une autre.
+const BACKUP_NAME = /^nevermiss-(\d{4}-\d{2}-\d{2})-\d{6}\.db$/;
 
 /**
- * Sauvegardes à supprimer pour n'en garder que `keep`.
- * Le nom contient la date au format AAAA-MM-JJ : l'ordre alphabétique est l'ordre chronologique.
+ * Sauvegardes à supprimer pour ne garder que les `keepDays` derniers jours
+ * (toutes les sauvegardes d'un jour gardé restent).
+ * Le nom commence par la date : l'ordre alphabétique est l'ordre chronologique.
  * @param fileNames contenu du dossier
- * @param keep nombre de sauvegardes gardées
- * @returns {string[]} les plus anciennes au-delà de `keep`
+ * @param keepDays nombre de jours gardés
+ * @returns {string[]} les sauvegardes des jours plus anciens
  */
-export function backupsToDelete(fileNames, keep = 7) {
+export function backupsToDelete(fileNames, keepDays = 7) {
     const backups = fileNames.filter((name) => BACKUP_NAME.test(name)).sort();
-    return backups.slice(0, Math.max(0, backups.length - keep));
+    const days = [...new Set(backups.map((name) => name.match(BACKUP_NAME)[1]))];
+    const keptDays = new Set(days.slice(-keepDays));
+    return backups.filter((name) => !keptDays.has(name.match(BACKUP_NAME)[1]));
 }
 
 /**
- * Écrit la sauvegarde du jour puis fait le ménage.
+ * Écrit une sauvegarde datée puis fait le ménage.
  * @param dir dossier des sauvegardes (créé s'il manque)
- * @param now date du jour (UTC)
+ * @param now date de la sauvegarde (UTC)
  * @returns {Promise<string>} chemin de la sauvegarde écrite
  */
 export async function runBackup(dir = BACKUP_DIR, now = new Date()) {
     fs.mkdirSync(dir, { recursive: true });
-    const file = path.join(dir, `nevermiss-${now.toISOString().slice(0, 10)}.db`);
-    // deuxième sauvegarde du même jour (déploiement + nuit) : VACUUM INTO refuse d'écraser
-    fs.rmSync(file, { force: true });
-    await backupTo(file);
+    const stamp = now.toISOString().slice(0, 19).replace('T', '-').replaceAll(':', '');
+    const file = path.join(dir, `nevermiss-${stamp}.db`);
+    // copie dans un fichier temporaire puis renommage : une copie ratée (disque plein...)
+    // ne laisse jamais un fichier à moitié écrit sous un nom de sauvegarde
+    const tmp = `${file}.tmp`;
+    fs.rmSync(tmp, { force: true }); // VACUUM INTO refuse un fichier existant
+    try {
+        await backupTo(tmp);
+        fs.renameSync(tmp, file);
+    } catch (error) {
+        fs.rmSync(tmp, { force: true });
+        throw error;
+    }
     for (const name of backupsToDelete(fs.readdirSync(dir))) {
         fs.rmSync(path.join(dir, name));
     }

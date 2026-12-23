@@ -26,8 +26,9 @@ cd ~/nevermiss
 echo "==> Récupération du code"
 git pull --ff-only
 
-echo "==> Dépendances de l'API"
-(cd backend && npm ci --omit=dev)          # pas besoin des outils de test sur le serveur
+echo "==> Dépendances de l'API et page de documentation"
+# avec les devDependencies : Redocly construit la page /api/docs (backend/docs/index.html, non versionnée)
+(cd backend && npm ci --include=dev && npm run docs:build)
 
 echo "==> Base de données : dépendances et client Prisma"
 # --include=dev : la CLI Prisma (comme Vite côté front) est une devDependency

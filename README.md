@@ -196,7 +196,7 @@ pour les autres adresses (`backend/src/site.js`, activé par `NODE_ENV=productio
 | `~/nevermiss/.env` | secrets JWT, clé TMDB, `BACKUP_DIR` ; pas de `PORT` (fourni par alwaysdata) |
 | `~/nevermiss/backend/database/.env` | `DATABASE_URL="file:/home/artisan-tech/data/nevermiss.db"` |
 | `~/data/nevermiss.db` | la base, hors du dépôt : aucun `git pull` ne la touche |
-| `~/data/backups/` | une sauvegarde par jour, les 7 dernières gardées |
+| `~/data/backups/` | sauvegardes datées (chaque nuit et à chaque déploiement), les 7 derniers jours gardés |
 | `~/.nevermiss-deploy` | `ALWAYSDATA_API_KEY` et `ALWAYSDATA_SITE_ID`, pour redémarrer le site |
 
 **Réglages alwaysdata** :
@@ -212,7 +212,7 @@ bash deploy.sh
 ```
 
 Le script refuse de partir si `main` local diffère de `origin/main`, puis sur le serveur :
-`git pull` → dépendances → sauvegarde de la base → migrations → build du front → redémarrage.
+`git pull` → dépendances et page `/api/docs` → sauvegarde de la base → migrations → build du front → redémarrage.
 Il s'arrête à la première erreur.
 
 ⚠️ Ne **jamais** lancer `npm run seed` ni `npm run db:reset` sur le serveur : pas de compte
