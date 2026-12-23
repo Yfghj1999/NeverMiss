@@ -22,6 +22,7 @@ async function logout() {
         <RouterLink to="/deja-vu" class="tab">Déjà vu</RouterLink>
       </template>
       <RouterLink to="/search" class="tab" aria-label="Recherche">⌕<span class="tab-label">Recherche</span></RouterLink>
+      <RouterLink v-if="auth.isLoggedIn" to="/reglages" class="tab" aria-label="Réglages" title="Réglages">⚙<span class="tab-label">Réglages</span></RouterLink>
       <button v-if="auth.isLoggedIn" class="link-like logout" aria-label="Déconnexion" title="Déconnexion" @click="logout">⎋<span class="tab-label">Déconnexion</span></button>
       <RouterLink v-else to="/auth" class="tab">Connexion</RouterLink>
     </nav>
@@ -117,6 +118,22 @@ async function logout() {
   .tab {
     padding: 0.4rem 0.45rem;
     font-size: 0.85rem;
+  }
+}
+
+/* Très petits téléphones (≤ 380 px) : avec l'onglet ⚙, il faut gagner encore quelques pixels */
+@media (max-width: 380px) {
+  .topbar {
+    padding: 0.6rem 0.5rem;
+  }
+
+  .logo {
+    font-size: 1rem;
+  }
+
+  .tab {
+    padding: 0.4rem 0.32rem;
+    font-size: 0.82rem;
   }
 }
 

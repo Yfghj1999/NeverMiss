@@ -39,6 +39,18 @@ const router = createRouter({
       component: () => import('../views/WatchedView.vue'),
       meta: { requiresAuth: true }, // c'est une page protégée
     },
+    {
+      path: '/reglages',
+      name: 'settings',
+      component: () => import('../views/SettingsView.vue'),
+      meta: { requiresAuth: true },
+    },
+    // lien des mails : publique, le jeton du lien remplace la connexion
+    {
+      path: '/desinscription',
+      name: 'unsubscribe',
+      component: () => import('../views/UnsubscribeView.vue'),
+    },
     // ancienne adresse de la page des favoris
     { path: '/favorites', redirect: '/deja-vu' },
   ],
