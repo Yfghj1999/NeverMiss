@@ -217,18 +217,18 @@ relancer la nuit ne fait rien deux fois, et une suite retirée ne revient jamais
 
 **Les mails** (livrable 3, design : `docs/superpowers/specs/2026-12-23-mails-design.md`) :
 
-- Expéditeur `NeverMiss <alertes@mail.emaigne.fr>` : un sous-domaine réservé à l'envoi, pour ne pas
+- Expéditeur `NeverMiss <alertes@notif.emaigne.fr>` : un sous-domaine réservé à l'envoi, pour ne pas
   toucher à la messagerie OVH de `emaigne.fr`. Envoi par le SMTP d'alwaysdata (`smtp-artisan-tech.alwaysdata.net`, 587),
   **signature DKIM faite par l'app** (nodemailer) avec la clé privée du `.env` du serveur.
 - `.env` du serveur : `APP_URL`, `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`/`SMTP_PASS` si le serveur
-  les demande, `DKIM_DOMAIN=mail.emaigne.fr`, `DKIM_SELECTOR=nm1`, `DKIM_PRIVATE_KEY` (une ligne, retours écrits `\n`). Voir `.env.example`.
+  les demande, `DKIM_DOMAIN=notif.emaigne.fr`, `DKIM_SELECTOR=nm1`, `DKIM_PRIVATE_KEY` (une ligne, retours écrits `\n`). Voir `.env.example`.
 - DNS chez OVH (zone `emaigne.fr`) :
 
   | Nom | Type | Valeur |
   |---|---|---|
-  | `mail` | TXT | `v=spf1 include:_spf.alwaysdata.com -all` |
-  | `nm1._domainkey.mail` | TXT | `v=DKIM1; k=rsa; p=<clé publique>` |
-  | `_dmarc.mail` | TXT | `v=DMARC1; p=none` (passer à `p=quarantine` une fois les mails vus en boîte de réception) |
+  | `notif` | TXT | `v=spf1 include:_spf.alwaysdata.com -all` |
+  | `nm1._domainkey.notif` | TXT | `v=DKIM1; k=rsa; p=<clé publique>` |
+  | `_dmarc.notif` | TXT | `v=DMARC1; p=none` (passer à `p=quarantine` une fois les mails vus en boîte de réception) |
 
 - Tester l'envoi : `node backend/src/jobs/test-mail.js <adresse>` sur le serveur (vers soi et un testeur de spam).
 - Sans `SMTP_HOST` (en local) : aucun mail ne part, ils sont écrits dans la console.

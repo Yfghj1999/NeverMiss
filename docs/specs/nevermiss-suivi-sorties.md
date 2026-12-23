@@ -131,7 +131,7 @@ API complète : `backend/openapi.yaml`.
 | 6 | Onglet À suivre ; passage automatique À suivre → En cours à l'ouverture des listes ; « Terminé — noter » → Déjà vu ; suite AniList proposée en À suivre ; « Retirer » | `GET /me/waiting` |
 | 7 | Après un ajout à Déjà vu : bandeau « la suite X est déjà sortie » / « la saison N est sortie il y a… » avec « Je regarde » | champ `catchUp` de `GET /media/:source/:id` |
 | Front | **[23/12]** Refonte « sombre épuré » (violet, téléphone d'abord), mise en avant « À voir maintenant » en tête d'En cours ; filtres de recherche côté navigateur : type, Sorti / À venir, masquer mes listes, tri (pertinence, note, plus récent), années — design : `docs/superpowers/specs/2026-12-23-refonte-front-design.md` | — |
-| Mails | **[23/12]** Mail d'alertes après la nuit (un par personne, rien s'il n'y a rien), récap le lundi 8 h, page Réglages, désinscription en un clic ; expéditeur `alertes@mail.emaigne.fr` (SPF, DKIM signé par l'app, DMARC) — design : `docs/superpowers/specs/2026-12-23-mails-design.md` | `POST /unsubscribe`, `/me/settings` |
+| Mails | **[23/12]** Mail d'alertes après la nuit (un par personne, rien s'il n'y a rien), récap le lundi 8 h, page Réglages, désinscription en un clic ; expéditeur `alertes@notif.emaigne.fr` (SPF, DKIM signé par l'app, DMARC) — design : `docs/superpowers/specs/2026-12-23-mails-design.md` | `POST /unsubscribe`, `/me/settings` |
 
 Relecture indépendante des étapes 5 à 7 faite le 05/12 : ordre stable après un clic, anime sans
 planning (bouton gardé), note conservée en fin d'œuvre, pas d'avertissement de saison pour une

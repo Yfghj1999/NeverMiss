@@ -4,7 +4,7 @@
 // Les variables sont lues au moment de l'envoi (comme les secrets JWT) : les tests les remplacent.
 import nodemailer from 'nodemailer';
 
-// « NeverMiss <alertes@mail.emaigne.fr> » → « alertes@mail.emaigne.fr »
+// « NeverMiss <alertes@notif.emaigne.fr> » → « alertes@notif.emaigne.fr »
 const addressOf = (from) => from.match(/<([^>]+)>/)?.[1] ?? from;
 
 function transportOptions(env) {
@@ -33,7 +33,7 @@ function transportOptions(env) {
  */
 export async function sendMail({ to, subject, text, html, headers = {} }) {
     const env = process.env;
-    const from = env.MAIL_FROM ?? 'NeverMiss <alertes@mail.emaigne.fr>';
+    const from = env.MAIL_FROM ?? 'NeverMiss <alertes@notif.emaigne.fr>';
     if (!env.SMTP_HOST) {
         console.log(`[mail non envoyé : pas de SMTP_HOST] à ${to} — ${subject}\n${text}`);
         return { success: true };

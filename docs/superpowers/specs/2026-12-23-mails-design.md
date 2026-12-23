@@ -38,10 +38,12 @@ La vérification de nuit (livrable 2) détecte déjà les suites, les saisons, l
 
 | | Choix | Coût |
 |---|---|---|
-| **A (retenu)** | sous-domaine dédié à l'envoi : `NeverMiss <alertes@mail.emaigne.fr>` | quelques enregistrements TXT chez OVH ; on ne peut pas répondre aux mails |
+| **A (retenu)** | sous-domaine dédié à l'envoi : `NeverMiss <alertes@notif.emaigne.fr>` | quelques enregistrements TXT chez OVH ; on ne peut pas répondre aux mails |
 | B | `nevermiss@emaigne.fr`, alwaysdata ajouté au SPF principal | une erreur dans ce SPF envoie en spam les vrais mails d'Edouard |
 
-Aucune boîte mail n'est créée : `mail.emaigne.fr` n'a besoin que d'enregistrements DNS, pas d'offre mail OVH.
+**[23/12, à la mise en route]** `mail.emaigne.fr` était déjà un CNAME vers `ssl0.ovh.net` (webmail OVH), qui n'accepte aucun autre enregistrement : le sous-domaine d'envoi est **`notif.emaigne.fr`**.
+
+Aucune boîte mail n'est créée : `notif.emaigne.fr` n'a besoin que d'enregistrements DNS, pas d'offre mail OVH.
 
 ### Signature DKIM **[proposé]**
 
@@ -60,11 +62,11 @@ Aucune boîte mail n'est créée : `mail.emaigne.fr` n'a besoin que d'enregistre
 
 | Nom | Type | Valeur |
 |---|---|---|
-| `mail.emaigne.fr` | TXT | `v=spf1 include:_spf.alwaysdata.com -all` |
-| `nm1._domainkey.mail.emaigne.fr` | TXT | `v=DKIM1; k=rsa; p=<clé publique>` (générée sur le serveur) |
-| `_dmarc.mail.emaigne.fr` | TXT | `v=DMARC1; p=none` au départ **[proposé]**, `p=quarantine` une fois les premiers mails vus en boîte de réception |
+| `notif.emaigne.fr` | TXT | `v=spf1 include:_spf.alwaysdata.com -all` |
+| `nm1._domainkey.notif.emaigne.fr` | TXT | `v=DKIM1; k=rsa; p=<clé publique>` (générée sur le serveur) |
+| `_dmarc.notif.emaigne.fr` | TXT | `v=DMARC1; p=none` au départ **[proposé]**, `p=quarantine` une fois les premiers mails vus en boîte de réception |
 
-- L'**enveloppe** (Return-Path) est aussi `alertes@mail.emaigne.fr` : alwaysdata l'exige (enveloppe = expéditeur) et SPF la vérifie.
+- L'**enveloppe** (Return-Path) est aussi `alertes@notif.emaigne.fr` : alwaysdata l'exige (enveloppe = expéditeur) et SPF la vérifie.
 - **Test avant les proches** : une commande d'envoi de test (`node backend/src/jobs/test-mail.js <adresse>`) ; Edouard l'envoie à lui-même et à un testeur de spam (mail-tester ou équivalent), score visé ≥ 9/10 et **< 3 au filtre alwaysdata** (au-delà, alwaysdata bloque le mail).
 
 ### 4.2 Configuration (`.env` du serveur)
