@@ -75,6 +75,9 @@ async function logout() {
 
 .tab {
   flex: none;
+  display: inline-flex;          /* un lien (inline) ne prend pas de hauteur sans ça */
+  align-items: center;
+  min-height: 40px;              /* assez haut pour le pouce */
   padding: 0.4rem 0.6rem;
   border-radius: 999px;
   font-size: 0.9rem;

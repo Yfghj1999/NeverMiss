@@ -33,13 +33,15 @@ const sequelOffer = ref(null)     // { title, sequels: [{ id, title, status, add
 const { confirmingId, ask } = useConfirmClick()
 
 // Mise en avant : la première œuvre qui a des épisodes à voir, choisie au chargement de la page.
-// Après un clic, elle reste en haut (même si elle est à jour) : comme pour keepOrder, un 2e clic
-// au même endroit ne doit pas tomber sur une autre œuvre. Le choix se refait au prochain chargement.
+// Après un clic, elle garde sa place en haut (comme pour keepOrder, un 2e clic au même endroit ne doit
+// pas tomber sur une autre œuvre), mais une fois à jour elle redevient une ligne normale :
+// pas d'épisode à voir = pas de mise en avant. Le choix se refait au prochain chargement.
 const spotlightId = ref(null)
-const spotlight = computed(() => items.value.find((item) => item.entry.id === spotlightId.value) ?? null)
-// la mise en avant d'abord, puis les autres dans l'ordre du back : une seule boucle, un seul gabarit
+const pinned = computed(() => items.value.find((item) => item.entry.id === spotlightId.value) ?? null)
+const spotlight = computed(() => ((pinned.value?.progress?.available ?? 0) > 0 ? pinned.value : null))
+// l'œuvre choisie d'abord, puis les autres dans l'ordre du back : une seule boucle, un seul gabarit
 const ordered = computed(() =>
-  spotlight.value ? [spotlight.value, ...items.value.filter((item) => item !== spotlight.value)] : items.value,
+  pinned.value ? [pinned.value, ...items.value.filter((item) => item !== pinned.value)] : items.value,
 )
 const toWatch = computed(() => items.value.reduce((sum, item) => sum + Math.max(item.progress?.available ?? 0, 0), 0))
 

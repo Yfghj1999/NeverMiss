@@ -195,7 +195,7 @@ select:focus-visible {
   color: #c3c7d1;
   border: 1px solid var(--border-strong);
   border-radius: 999px;
-  min-height: 34px;
+  min-height: 40px;              /* assez haut pour le pouce, comme les boutons */
   padding: 0.2em 0.85em;
   font-size: 0.85rem;
   font-weight: 500;

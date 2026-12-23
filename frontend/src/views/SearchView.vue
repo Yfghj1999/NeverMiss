@@ -396,7 +396,7 @@ async function addFollow(film) {
 /* select et années à la taille des pastilles */
 .chip-select,
 .years input {
-  min-height: 34px;
+  min-height: 40px;
   padding: 0.2em 0.6em;
   border-radius: 999px;
   font-size: 0.85rem;
