@@ -84,7 +84,7 @@ model WorkSnapshot {
 model Event {
   id         Int       @id @default(autoincrement())
   userId     Int
-  user       User      @relation(fields: [userId], references: [id])
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)  // compte supprimé → ses événements aussi
   type       String    // 'sequel' | 'season' | 'date_set' | 'soon' | 'today'
   source     String    // l'œuvre concernée ('anilist' | 'tmdb')
   sourceId   Int
