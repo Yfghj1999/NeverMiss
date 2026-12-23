@@ -309,8 +309,8 @@ async function toggleSummary({ entry }) {
           class="summary-toggle"
           @click="toggleSummary(item)"
         >
-          {{ openSummaries.has(item.entry.id) ? '▾' : '▸' }} Résumé de
-          l’{{ episodeLabel(item.entry.type === 'tv' ? item.entry.progressSeason ?? 1 : null, item.entry.progressEpisode) }}
+          {{ openSummaries.has(item.entry.id) ? '▾' : '▸' }} Résumé —
+          {{ episodeLabel(item.entry.type === 'tv' ? item.entry.progressSeason ?? 1 : null, item.entry.progressEpisode) }}
         </button>
         <div v-if="openSummaries.has(item.entry.id)" class="summary">
           <template v-if="summaries[item.entry.id]?.loading">Chargement…</template>

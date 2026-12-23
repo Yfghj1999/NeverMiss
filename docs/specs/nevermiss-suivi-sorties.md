@@ -87,7 +87,7 @@ Propositions **[proposé]** :
 - **Langue** : résumé en français si TMDB l'a, sinon en anglais (avec la mention), sinon « pas de résumé disponible ».
 - **Pas de spoiler** : seul le résumé de l'épisode **vu** est affiché, jamais celui du suivant.
 - **Où** : sur la carte En cours (dépliable), et dans le récap hebdo (chantier 2).
-- **[ouvert]** Vérifier la proportion d'épisodes d'anime ayant un résumé en français sur TMDB (à mesurer à l'étape 5).
+- ~~Vérifier la proportion d'épisodes d'anime ayant un résumé en français sur TMDB~~ → **[mesuré 23/12]** 84 à 92 % (§3 bis).
 
 ## 3. Prochaines étapes — feuille de route du 05/12/2026
 
@@ -145,9 +145,9 @@ série terminée depuis plus de 2 ans.
 
 ### Reste à faire tout de suite
 
-1. **Clé TMDB** dans `.env` (`API_READ_ACCESS_TOKEN`) : sans elle, pas de recherche films/séries, pas de résumés, pas d'avertissement de saison.
-2. **Tour complet dans le navigateur** : ✅ fait le 23/12 côté anime (En cours, ✓ ép. N, rattrapage, Terminé — noter, suite proposée, recherche Je regarde / À suivre / + Déjà vu, bandeau de rattrapage, À suivre, Déjà vu ; aucune erreur JavaScript). Reste le côté films/séries, une fois la clé TMDB en place.
-3. **Mesurer** la proportion d'épisodes d'anime avec un résumé français sur TMDB (§2 bis, possible une fois la clé en place).
+1. **Clé TMDB** dans `.env` : ✅ en place le 23/12 (recherche mixte, fiches vérifiées par TVmaze, résumés, avertissement de saison vérifiés).
+2. **Tour complet dans le navigateur** : ✅ fait le 23/12 côté anime (En cours, ✓ ép. N, rattrapage, Terminé — noter, suite proposée, recherche Je regarde / À suivre / + Déjà vu, bandeau de rattrapage, À suivre, Déjà vu ; aucune erreur JavaScript). Côté séries fait aussi le 23/12 avec The Bear (Je regarde, rattrapage S1 ép. 8, passage en S2, 38 dispo, résumé français).
+3. **Mesure faite le 23/12** (§2 bis) : sur TMDB, résumé français pour **92 %** des épisodes des 25 anime les plus populaires et **84 %** des 25 anime récents les plus populaires (épisode 1 et dernier sorti). Le reste n'est pas trouvé sur TMDB (pas de correspondance Fribb ou épisode absent) ; aucun n'a eu besoin du secours anglais.
 
 ### Petits défauts connus (non corrigés)
 
