@@ -12,7 +12,7 @@ const MEDIA_FIELDS = `
     coverImage { large }
     status episodes
     nextAiringEpisode { episode airingAt }
-    relations { edges { relationType node { id type title { romaji english } status startDate { year } } } }`;
+    relations { edges { relationType node { id type title { romaji english } coverImage { large } status startDate { year } } } }`;
 
 const QUERY = `
 query ($id: Int) {
@@ -68,6 +68,7 @@ const toShow = (m) => ({
         .map(({ node }) => ({
             id: node.id,
             title: node.title.english ?? node.title.romaji, // comme le titre de l'œuvre
+            poster: node.coverImage?.large ?? null, // affiche de la suite ajoutée la nuit
             status: node.status,
             startYear: node.startDate?.year ?? null,
         })),

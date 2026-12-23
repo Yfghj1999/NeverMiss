@@ -57,7 +57,7 @@ function sequelEvents(entry, work, listed) {
                     kind: 'add',
                     entry: {
                         source: 'anilist', sourceId: sequel.id, type: 'anime', title: sequel.title,
-                        poster: null, status: 'waiting', progressEpisode: 0,
+                        poster: sequel.poster ?? null, status: 'waiting', progressEpisode: 0,
                     },
                 }
                 : null,
@@ -65,14 +65,15 @@ function sequelEvents(entry, work, listed) {
     });
 }
 
-// Nouvelle(s) saison(s) d'une série Déjà vu : une par numéro absent de la photo. Un seul
-// déplacement, à la fin de la saison d'avant la première nouvelle (elle passera en En cours
-// d'elle-même à la sortie). Pas de photo (première nuit, œuvre nouvelle) : rien, ce n'est
-// qu'un point de départ.
+// Nouvelle(s) saison(s) d'une série Déjà vu : une par numéro plus grand que tous ceux de la photo
+// (une saison renumérotée ou fusionnée par TMDB n'est pas « nouvelle »). Un seul déplacement, à la
+// fin de la saison d'avant la première nouvelle (elle passera en En cours d'elle-même à la sortie).
+// Pas de photo, ou photo sans saison (première nuit, œuvre nouvelle, nuit où TMDB n'a renvoyé
+// aucune saison) : rien, ce n'est qu'un point de départ.
 function seasonEvents(entry, work, snapshot) {
-    if (!snapshot) return [];
-    const known = new Set(snapshot.seasons);
-    const added = (work.seasons ?? []).map((season) => season.number).filter((n) => !known.has(n)).sort((a, b) => a - b);
+    if (!snapshot || snapshot.seasons.length === 0) return [];
+    const lastKnown = Math.max(...snapshot.seasons);
+    const added = (work.seasons ?? []).map((season) => season.number).filter((n) => n > lastKnown).sort((a, b) => a - b);
     return added.map((number, index) => {
         let action = null;
         if (index === 0) {

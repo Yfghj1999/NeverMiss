@@ -68,6 +68,36 @@ describe('Tâche de nuit', () => {
     expect(summary.failed).toBe(1)
   })
 
+  it("photo d'une œuvre qui n'est plus suivie : effacée", async () => {
+    // sinon, si quelqu'un l'ajoute des mois plus tard, toutes les saisons sorties entre-temps
+    // passeraient pour nouvelles et sa série bougerait à tort
+    await saveSnapshot('tmdb', 5, { seasons: [1, 2], nextAirsAt: null })
+
+    await night(fakeRefresh([]))
+
+    expect((await getSnapshots()).has('tmdb:5')).toBe(false)
+  })
+
+  it('les suites ajoutées sont rafraîchies avant les passages en En cours', async () => {
+    // sinon chaque suite ajoutée serait demandée à AniList d'un coup, au-delà de 30 requêtes/min
+    const userId = await createUser('a@example.org', 'Passw0rd!')
+    await createEntry(userId, { source: 'anilist', sourceId: 1, type: 'anime', title: 'Saison 1', status: 'watched' })
+    const calls = []
+    const sequel = work('anilist', 2, { status: 'finished', last: { season: null, number: 12 } })
+    const refresh = async (works) => {
+      calls.push(works.map((w) => w.sourceId))
+      const list = calls.length === 1 ? [work('anilist', 1, { status: 'finished', sequels: [{ id: 2, title: 'Saison 2' }] })] : [sequel]
+      return fakeRefresh(list)()
+    }
+
+    const summary = await night(refresh)
+
+    expect(calls).toEqual([[1], [2]])
+    expect((await testDatabase.entry.findFirst({ where: { sourceId: 2 } })).status).toBe('watching')
+    expect(summary.promoted).toBe(1)
+    expect((await getSnapshots()).has('anilist:2')).toBe(true)
+  })
+
   it('relancer la nuit ne double rien', async () => {
     const userId = await createUser('a@example.org', 'Passw0rd!')
     await createEntry(userId, { source: 'anilist', sourceId: 1, type: 'anime', title: 'Saison 1', status: 'watched' })

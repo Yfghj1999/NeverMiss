@@ -18,11 +18,25 @@ export async function runNightly({ now = new Date(), wait = sleep, backup = runB
     await backup();
     // Lues AVANT les passages en En cours : une œuvre À suivre qui démarre aujourd'hui garde son jour J
     const entries = await db.getAllEntries();
-    const { works, failed } = await refresh(await db.getFollowedWorks(), { wait });
+    const followed = await db.getFollowedWorks();
+    const { works, failed: failedFirst } = await refresh(followed, { wait });
     const snapshots = await db.getSnapshots();
     const events = await applyEvents(detectEvents({ entries, works, snapshots, now }));
-    // Photo prise seulement pour les œuvres rafraîchies : une panne ne doit pas effacer ce qu'on savait
+
+    // Suites ajoutées cette nuit : rafraîchies au même rythme que le reste (et mises en cache)
+    // avant les passages, sinon elles seraient toutes demandées à AniList d'un coup
+    const key = (w) => `${w.source}:${w.sourceId}`;
+    const before = new Set(followed.map(key));
+    const followedNow = await db.getFollowedWorks();
+    const newWorks = followedNow.filter((w) => !before.has(key(w)));
+    const added = newWorks.length > 0 ? await refresh(newWorks, { wait }) : { works: new Map(), failed: 0 };
+    for (const [workKey, work] of added.works) works.set(workKey, work);
+    const failed = failedFirst + added.failed;
+
+    // Photo prise seulement pour les œuvres rafraîchies : une panne ne doit pas effacer ce qu'on savait.
+    // Celles que plus personne ne suit sont effacées (une vieille photo fausserait un retour).
     for (const work of works.values()) await db.saveSnapshot(work.source, work.id, snapshotOf(work));
+    await db.deleteSnapshotsExcept(followedNow.map(key));
 
     // Passages À suivre → En cours pour tout le monde (même règle qu'à l'ouverture des listes)
     const waitingBefore = await countWaiting();

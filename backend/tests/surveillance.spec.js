@@ -20,12 +20,12 @@ const detect = ({ entries, works, snapshots = new Map() }) =>
 
 describe('detectEvents', () => {
   it("suite d'un anime Déjà vu : ajoutée à À suivre", () => {
-    const events = detect({ entries: [entry()], works: [animeWork([{ id: 2, title: 'S2' }])] })
+    const events = detect({ entries: [entry()], works: [animeWork([{ id: 2, title: 'S2', poster: 'https://img/s2.jpg' }])] })
 
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({ userId: 10, type: 'sequel', source: 'anilist', sourceId: 2, ref: '', data: { added: true } })
     expect(events[0].action.kind).toBe('add')
-    expect(events[0].action.entry).toMatchObject({ source: 'anilist', sourceId: 2, type: 'anime', title: 'S2', status: 'waiting', progressEpisode: 0 })
+    expect(events[0].action.entry).toMatchObject({ source: 'anilist', sourceId: 2, type: 'anime', title: 'S2', poster: 'https://img/s2.jpg', status: 'waiting', progressEpisode: 0 })
   })
 
   it('suite déjà dans les listes : notée sans ajout', () => {
@@ -74,6 +74,24 @@ describe('detectEvents', () => {
     expect(events.map((e) => e.ref)).toEqual(['2', '3'])
     expect(events[0].action.changes).toEqual({ status: 'waiting', progressSeason: 1, progressEpisode: 8 })
     expect(events[1].action).toBeNull()
+  })
+
+  it('saisons renumérotées ou liste vide : jamais de fausse nouvelle saison', () => {
+    // TMDB a fusionné des saisons (photo [1,2,3], fiche [1,2]) : rien de « nouveau »
+    const merged = detect({
+      entries: [tvEntry],
+      works: [tvWork([{ number: 1, episodes: 8 }, { number: 2, episodes: 18 }])],
+      snapshots: new Map([['tmdb:5', { seasons: [1, 2, 3], nextAirsAt: null }]]),
+    })
+    // une nuit où TMDB n'a renvoyé aucune saison a laissé une photo vide : c'est un point de départ
+    const empty = detect({
+      entries: [tvEntry],
+      works: [tvWork([{ number: 1, episodes: 8 }, { number: 2, episodes: 10 }])],
+      snapshots: new Map([['tmdb:5', { seasons: [], nextAirsAt: null }]]),
+    })
+
+    expect(merged).toEqual([])
+    expect(empty).toEqual([])
   })
 
   it("taille de la saison d'avant inconnue", () => {

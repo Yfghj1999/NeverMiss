@@ -278,6 +278,22 @@ export async function saveSnapshot(source, sourceId, { seasons, nextAirsAt }) {
 }
 
 /**
+ * Efface les photos des œuvres que plus personne ne suit : si quelqu'un les ajoute plus tard,
+ * une vieille photo ferait passer toutes les saisons sorties entre-temps pour nouvelles.
+ * @param keep clés 'source:sourceId' des œuvres encore suivies
+ * @returns {Promise<void>}
+ */
+export async function deleteSnapshotsExcept(keep) {
+    const kept = new Set(keep);
+    const rows = await prisma.workSnapshot.findMany({ select: { source: true, sourceId: true } });
+    for (const { source, sourceId } of rows) {
+        if (!kept.has(`${source}:${sourceId}`)) {
+            await prisma.workSnapshot.delete({ where: { source_sourceId: { source, sourceId } } });
+        }
+    }
+}
+
+/**
  * Enregistre un événement, sauf s'il l'est déjà (même utilisateur, type, œuvre et ref)
  * @param event { userId, type, source, sourceId, ref, data }
  * @returns {Promise<boolean>} true si créé, false s'il existait déjà

@@ -55,7 +55,7 @@ describe('Service AniList', () => {
       relations: {
         edges: [
           { relationType: 'ADAPTATION', node: { id: 1, type: 'MANGA', title: { romaji: 'Sousou no Frieren' }, status: 'RELEASING', startDate: { year: 2020 } } },
-          { relationType: 'SEQUEL', node: { id: 209939, type: 'ANIME', title: { romaji: 'Sousou no Frieren 3rd Season', english: 'Frieren: Beyond Journey’s End Season 3' }, status: 'NOT_YET_RELEASED', startDate: { year: 2027 } } },
+          { relationType: 'SEQUEL', node: { id: 209939, type: 'ANIME', title: { romaji: 'Sousou no Frieren 3rd Season', english: 'Frieren: Beyond Journey’s End Season 3' }, coverImage: { large: 'https://img/f3.jpg' }, status: 'NOT_YET_RELEASED', startDate: { year: 2027 } } },
         ],
       },
     }))))
@@ -68,7 +68,7 @@ describe('Service AniList', () => {
     expect(show.lastEpisode).toEqual({ season: null, number: 28 })
     expect(show.sequels).toEqual([
       // titre anglais comme partout ailleurs (recherche, fiche), romaji s'il n'existe pas
-      { id: 209939, title: 'Frieren: Beyond Journey’s End Season 3', status: 'NOT_YET_RELEASED', startYear: 2027 },
+      { id: 209939, title: 'Frieren: Beyond Journey’s End Season 3', poster: 'https://img/f3.jpg', status: 'NOT_YET_RELEASED', startYear: 2027 },
     ])
   })
 

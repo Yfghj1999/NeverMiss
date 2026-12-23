@@ -861,6 +861,7 @@ components:
             properties:
               id: { type: integer }
               title: { type: string }
+              poster: { type: [string, 'null'], description: Affiche AniList de la suite }
               status: { type: string, example: NOT_YET_RELEASED }
               startYear: { type: [integer, 'null'] }
         checkedWith:
