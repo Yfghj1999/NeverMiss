@@ -205,13 +205,36 @@ pour les autres adresses (`backend/src/site.js`, activé par `NODE_ENV=productio
   `node /home/artisan-tech/nevermiss/backend/src/server.js`, HTTPS forcé ;
 - tâche planifiée chaque jour à **4 h** : `node /home/artisan-tech/nevermiss/backend/src/jobs/nightly.js`
   (vérification de nuit, sauvegarde comprise). Son journal, dans les logs de la tâche, donne une ligne
-  par nuit : œuvres vérifiées, pannes, événements, passages en En cours.
+  par nuit : œuvres vérifiées, pannes, événements, passages en En cours, mails envoyés ;
+- tâche planifiée chaque **lundi à 8 h** : `node /home/artisan-tech/nevermiss/backend/src/jobs/recap.js`
+  (récap hebdo : « Récap : N envoyé(s), M en échec, K sans contenu »).
 
 **La nuit** (`backend/src/jobs/nightly.js`) : sauvegarde → rafraîchissement de toutes les séries et
 anime suivis (AniList par paquets de 50) → comparaison avec la photo de la veille → suite d'un anime
 Déjà vu ajoutée à À suivre, nouvelle saison d'une série Déjà vu → retour en À suivre, dates fixées,
 J-7 et jour J notés → passages À suivre → En cours. Chaque événement a une clé unique (table `Event`) :
 relancer la nuit ne fait rien deux fois, et une suite retirée ne revient jamais.
+
+**Les mails** (livrable 3, design : `docs/superpowers/specs/2026-12-23-mails-design.md`) :
+
+- Expéditeur `NeverMiss <alertes@mail.emaigne.fr>` : un sous-domaine réservé à l'envoi, pour ne pas
+  toucher à la messagerie OVH de `emaigne.fr`. Envoi par le SMTP d'alwaysdata (`smtp-artisan-tech.alwaysdata.net`, 587),
+  **signature DKIM faite par l'app** (nodemailer) avec la clé privée du `.env` du serveur.
+- `.env` du serveur : `APP_URL`, `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`/`SMTP_PASS` si le serveur
+  les demande, `DKIM_DOMAIN=mail.emaigne.fr`, `DKIM_SELECTOR=nm1`, `DKIM_PRIVATE_KEY` (une ligne, `
+`). Voir `.env.example`.
+- DNS chez OVH (zone `emaigne.fr`) :
+
+  | Nom | Type | Valeur |
+  |---|---|---|
+  | `mail` | TXT | `v=spf1 include:_spf.alwaysdata.com -all` |
+  | `nm1._domainkey.mail` | TXT | `v=DKIM1; k=rsa; p=<clé publique>` |
+  | `_dmarc.mail` | TXT | `v=DMARC1; p=none` (passer à `p=quarantine` une fois les mails vus en boîte de réception) |
+
+- Tester l'envoi : `node backend/src/jobs/test-mail.js <adresse>` sur le serveur (vers soi et un testeur de spam).
+- Sans `SMTP_HOST` (en local) : aucun mail ne part, ils sont écrits dans la console.
+- Désinscription : lien personnel dans chaque mail → page `/desinscription` (bouton à cliquer) ; le bouton
+  « Se désabonner » de Gmail coupe directement (`POST /api/unsubscribe`). Réglages : page `/reglages`.
 
 **Déployer** une nouvelle version : pousser `main`, puis depuis la racine du dépôt (Git Bash)
 
