@@ -7,6 +7,11 @@ dotenv.config({ path: path.join(import.meta.dirname, '..', '..', '.env') });
 
 // config port d'écoute
 export const PORT = process.env.PORT ?? 3000;
+// adresse d'écoute : fournie par alwaysdata en production, toutes les interfaces sinon (undefined)
+export const HOST = process.env.HOST;
+
+// front construit (npm run build dans frontend/), servi par le site de production
+export const DIST_DIR = path.join(import.meta.dirname, '..', '..', 'frontend', 'dist');
 
 // Les secrets (JWT_SECRET, JWT_REFRESH_SECRET, API_READ_ACCESS_TOKEN) ne sont PAS recopiés ici :
 // ils sont lus dans process.env au moment de l'usage, car les tests les remplacent avec vi.stubEnv.
