@@ -19,6 +19,7 @@ model User {
   refreshToken  String?
   createdAt     DateTime  @default(now())
   entries       Entry[]
+  events        Event[]
 }
 
 // Une œuvre suivie par un utilisateur, dans l'une de ses listes :
@@ -63,4 +64,33 @@ model WorkCache {
   fetchedAt  DateTime
 
   @@id([source, sourceId])
+}
+
+// Vérification de nuit : ce qu'on savait d'une œuvre la nuit précédente (photo), comparé à la
+// nouvelle fiche pour repérer une nouvelle saison TMDB ou une date qui vient d'être fixée.
+model WorkSnapshot {
+  source      String
+  sourceId    Int
+  seasons     String    // numéros des saisons connues, JSON (ex. [1,2])
+  nextAirsAt  String?   // date ISO du prochain épisode, null si pas daté
+  takenAt     DateTime
+
+  @@id([source, sourceId])
+}
+
+// Événement repéré la nuit pour un utilisateur (suite, nouvelle saison, date fixée, J-7, jour J).
+// La clé unique rend la tâche relançable sans doublon, et sert de mémoire : une suite ajoutée
+// une fois (même retirée ensuite) n'est jamais réajoutée.
+model Event {
+  id         Int       @id @default(autoincrement())
+  userId     Int
+  user       User      @relation(fields: [userId], references: [id])
+  type       String    // 'sequel' | 'season' | 'date_set' | 'soon' | 'today'
+  source     String    // l'œuvre concernée ('anilist' | 'tmdb')
+  sourceId   Int
+  ref        String    @default("")  // numéro de saison ou jour concerné (AAAA-MM-JJ)
+  data       String    // détails en JSON (titre, date, confiance...)
+  createdAt  DateTime  @default(now())
+
+  @@unique([userId, type, source, sourceId, ref])
 }

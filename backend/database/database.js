@@ -217,6 +217,83 @@ export async function saveCachedWork(source, sourceId, data) {
 
 //endregion
 
+//region Vérification de nuit
+
+/**
+ * Œuvres suivies par au moins un utilisateur (toutes listes), sans doublon et sans les films
+ * @returns {Promise<{source: string, sourceId: number, type: string}[]>}
+ */
+export async function getFollowedWorks() {
+    return prisma.entry.findMany({
+        where: { type: { not: 'movie' } },
+        distinct: ['source', 'sourceId'],
+        select: { source: true, sourceId: true, type: true },
+    });
+}
+
+/**
+ * Toutes les entrées de tous les utilisateurs, sans les films
+ * @returns {Promise<*[]>}
+ */
+export async function getAllEntries() {
+    return prisma.entry.findMany({ where: { type: { not: 'movie' } } });
+}
+
+/**
+ * Utilisateurs qui ont au moins une entrée dans une liste
+ * @param status 'watching' | 'waiting' | 'watched'
+ * @returns {Promise<number[]>}
+ */
+export async function getUserIdsWithEntries(status) {
+    const rows = await prisma.entry.findMany({ where: { status }, distinct: ['userId'], select: { userId: true } });
+    return rows.map((row) => row.userId);
+}
+
+/**
+ * Photos des œuvres prises la nuit précédente
+ * @returns {Promise<Map<string, {seasons: number[], nextAirsAt: string|null}>>} clé 'source:sourceId'
+ */
+export async function getSnapshots() {
+    const rows = await prisma.workSnapshot.findMany();
+    return new Map(rows.map((row) => [
+        `${row.source}:${row.sourceId}`,
+        { seasons: JSON.parse(row.seasons), nextAirsAt: row.nextAirsAt },
+    ]));
+}
+
+/**
+ * Enregistre (ou remplace) la photo d'une œuvre, datée de maintenant
+ * @param source
+ * @param sourceId
+ * @param snapshot { seasons: number[], nextAirsAt: string|null }
+ * @returns {Promise<void>}
+ */
+export async function saveSnapshot(source, sourceId, { seasons, nextAirsAt }) {
+    const fields = { seasons: JSON.stringify(seasons), nextAirsAt, takenAt: new Date() };
+    await prisma.workSnapshot.upsert({
+        where: { source_sourceId: { source, sourceId } },
+        create: { source, sourceId, ...fields },
+        update: fields,
+    });
+}
+
+/**
+ * Enregistre un événement, sauf s'il l'est déjà (même utilisateur, type, œuvre et ref)
+ * @param event { userId, type, source, sourceId, ref, data }
+ * @returns {Promise<boolean>} true si créé, false s'il existait déjà
+ */
+export async function recordEvent({ userId, type, source, sourceId, ref = '', data }) {
+    try {
+        await prisma.event.create({ data: { userId, type, source, sourceId, ref, data: JSON.stringify(data) } });
+        return true;
+    } catch (err) {
+        if (err.code === 'P2002') return false; // clé unique déjà prise : déjà enregistré
+        throw err;
+    }
+}
+
+//endregion
+
 //region Sauvegarde
 
 /**
