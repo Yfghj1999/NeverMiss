@@ -10,7 +10,8 @@ defineProps({
 </script>
 
 <template>
-  <li class="card">
+  <!-- « tile » et pas « card » : l'affiche et le titre posés sur le fond, sans boîte autour -->
+  <li class="tile">
     <div class="poster">
       <img v-if="poster" :src="poster" :alt="title" loading="lazy" />
       <span v-else class="no-poster">{{ title }}</span>
@@ -20,8 +21,8 @@ defineProps({
 
     <h3 class="title" :title="title">{{ title }}</h3>
     <p class="meta">
-      <span v-if="year">{{ year }} · </span>
-      {{ TYPE_LABELS[type] ?? type }}
+      <span class="pill">{{ TYPE_LABELS[type] ?? type }}</span>
+      <span v-if="year">{{ year }}</span>
     </p>
 
     <!-- trou n°2 (slot par défaut) : contenu en plus (étoiles, commentaire) -->
@@ -35,16 +36,19 @@ defineProps({
 </template>
 
 <style scoped>
-.card {
+.tile {
   display: flex;
   flex-direction: column;
-  background: var(--surface);
+  min-width: 0;                  /* le titre peut se couper avec « … » au lieu d'élargir la grille */
 }
 
 .poster {
   position: relative;            /* repère pour les badges du slot "badge" */
   aspect-ratio: 2 / 3;
   overflow: hidden;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
 }
 
 .poster img {
@@ -52,13 +56,14 @@ defineProps({
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.2s;
+  transition: transform 0.25s;
 }
 
-.card:hover .poster img {
+.tile:hover .poster img {
   transform: scale(1.04);
 }
 
+/* Pas d'affiche : le titre en grand à la place */
 .no-poster {
   display: flex;
   align-items: center;
@@ -66,27 +71,39 @@ defineProps({
   height: 100%;
   padding: 1rem;
   text-align: center;
-  font-family: var(--font-title);
-  font-size: 1.5rem;
+  font-weight: 700;
   color: var(--text-muted);
 }
 
 .title {
-  font-size: 1.3rem;
-  margin: 0.6rem 0.6rem 0;
+  font-size: 0.92rem;
+  font-weight: 650;
+  margin: 0.55rem 0 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .meta {
-  margin: 0 0.6rem 0.6rem;
-  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.1rem 0 0.5rem;
+  font-size: 0.78rem;
   color: var(--text-muted);
+}
+
+/* Type de l'œuvre (Film, Série, Anime) en petite étiquette */
+.pill {
+  padding: 0 0.4rem;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: #c3c7d1;
 }
 
 .actions {
   display: flex;                 /* 1 bouton = toute la largeur, 2 = moitié chacun */
+  gap: 0.4rem;
   margin-top: auto;              /* toujours en bas de la carte */
 }
 
@@ -94,9 +111,9 @@ defineProps({
 .actions :slotted(button) {
   flex: 1;
   min-width: 0;                  /* autorise le bouton à rétrécir sous la largeur de son texte */
-  padding-left: 0.4em;           /* moins de marge intérieure : le texte tient dans une demi-carte */
+  padding-left: 0.4em;
   padding-right: 0.4em;
-  font-size: 0.9rem;             /* un peu plus petit : « Confirmer ? » tient sur une ligne */
+  font-size: 0.85rem;            /* « Confirmer ? » tient sur une demi-carte */
   white-space: nowrap;           /* interdit le retour à la ligne : hauteur toujours fixe */
   overflow: hidden;              /* filet de sécurité : si le texte ne tient vraiment pas… */
   text-overflow: ellipsis;       /* …il se termine par « … » au lieu de déborder */

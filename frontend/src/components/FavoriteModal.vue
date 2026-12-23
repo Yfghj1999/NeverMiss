@@ -76,7 +76,7 @@ function submit() {
       <p v-if="error" class="error">{{ error }}</p>
 
       <div class="actions">
-        <button type="button" class="secondary" @click="emit('close')">Annuler</button>
+        <button type="button" class="btn-ghost" @click="emit('close')">Annuler</button>
         <button type="submit">{{ submitLabel }}</button>
       </div>
     </form>
@@ -86,21 +86,24 @@ function submit() {
 <style scoped>
 .modal {
   padding: 0;                     /* le padding va sur .content (voir ci-dessous) */
-  border: none;
-  width: min(480px, 90vw);        /* 480px, ou 90% de l'écran s'il est plus petit */
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  width: min(460px, calc(100vw - 2rem)); /* 460px, ou presque tout l'écran sur téléphone */
   background: var(--surface);
   color: var(--text);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
 }
 
 .modal::backdrop {
-  background: rgba(0, 0, 0, 0.7); /* assombrit la page derrière */
+  background: rgba(5, 6, 9, 0.72); /* assombrit la page derrière… */
+  backdrop-filter: blur(4px);      /* …et la floute un peu */
 }
 
 .content {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  padding: 1.5rem;
+  padding: 1.25rem;
 }
 
 .head {
@@ -110,9 +113,10 @@ function submit() {
 }
 
 .head img {
-  width: 80px;
+  width: 64px;
   aspect-ratio: 2 / 3;
   object-fit: cover;
+  border-radius: 8px;
 }
 
 .head h2 {
@@ -122,6 +126,7 @@ function submit() {
 .meta {
   margin: 0;
   color: var(--text-muted);
+  font-size: 0.9rem;
 }
 
 /* ---- Étoiles ---- */
@@ -135,37 +140,44 @@ function submit() {
 
 .stars legend {
   margin-bottom: 0.25rem;
+  font-size: 0.9rem;
+  color: var(--text-muted);
 }
 
 .star {
-  padding: 0;
-  border: none;
+  min-height: 0;
+  padding: 0 0.1rem;
   background: none;
   font-size: 2rem;
   line-height: 1;
-  color: var(--disabled);         /* étoile éteinte */
-  transition: color 0.2s, transform 0.2s;
+  color: var(--border-strong);    /* étoile éteinte */
+  transition: color 0.15s, transform 0.15s;
 }
 
 .star:hover {
-  background: none;               /* annule le fond rouge du survol global */
+  background: none;               /* annule le fond du survol des boutons */
   transform: scale(1.15);
 }
 
 .star.active {
-  color: var(--accent-text);      /* étoile allumée */
+  color: var(--accent);           /* étoile allumée */
 }
 
 /* ---- Commentaire ---- */
+label {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
 textarea {
-  background: var(--bg);          /* sinon même couleur que la modale : champ invisible */
+  background: var(--bg);          /* plus sombre que la fenêtre : le champ se voit */
   resize: vertical;               /* agrandissable en hauteur seulement */
 }
 
 .counter {
   align-self: flex-end;
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   color: var(--text-muted);
 }
 
@@ -173,17 +185,6 @@ textarea {
 .actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.75rem;
-}
-
-.secondary {
-  background: transparent;
-  border-color: var(--text-muted);
-  color: var(--text);
-}
-
-.secondary:hover {
-  background: var(--bg);
-  border-color: var(--text-muted);
+  gap: 0.5rem;
 }
 </style>
