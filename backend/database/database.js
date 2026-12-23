@@ -336,6 +336,27 @@ export async function markEventsSent(ids, at) {
 
 //endregion
 
+//region Réglages des mails
+
+const SETTINGS = { alertsEnabled: true, recapEnabled: true };
+
+/** Compte d'un lien de désinscription, ou null si le jeton est inconnu */
+export async function getUserByUnsubscribeToken(token) {
+    return prisma.user.findUnique({ where: { unsubscribeToken: token } });
+}
+
+/** @returns {Promise<{alertsEnabled: boolean, recapEnabled: boolean}>} */
+export async function getSettings(userId) {
+    return prisma.user.findUnique({ where: { id: userId }, select: SETTINGS });
+}
+
+/** @param data { alertsEnabled?, recapEnabled? } @returns les réglages après modification */
+export async function updateSettings(userId, data) {
+    return prisma.user.update({ where: { id: userId }, data, select: SETTINGS });
+}
+
+//endregion
+
 //region Sauvegarde
 
 /**

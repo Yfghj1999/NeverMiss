@@ -28,6 +28,8 @@ tags:
     description: Fiche d'une série vérifiée sur deux sources, avec un indice de confiance
   - name: Listes
     description: Listes de l'utilisateur connecté — En cours, À suivre, Déjà vu (token requis)
+  - name: Mails
+    description: Réglages des mails (alertes de la nuit, récap du lundi) et désinscription par lien
 
 paths:
   # ==================================================================
@@ -625,6 +627,110 @@ paths:
         '500':
           $ref: '#/components/responses/ServerError'
 
+  # ==================================================================
+  # Mails
+  # ==================================================================
+  /unsubscribe:
+    post:
+      tags: [Mails]
+      operationId: unsubscribe
+      summary: Couper un type de mail depuis le lien d'un mail
+      security: []   # publique : le jeton du lien remplace la connexion
+      description: |
+        Publique : le jeton secret du lien suffit, sans connexion. Appelée par la page de
+        désinscription (bouton « Ne plus recevoir ») et par le bouton « Se désabonner » des
+        messageries (en-tête `List-Unsubscribe-Post`, corps `List-Unsubscribe=One-Click`, ignoré).
+        **POST seulement** : un antivirus de messagerie qui ouvre le lien ne désinscrit personne.
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema: { type: string }
+          description: Jeton de désinscription du compte (dans chaque mail)
+        - name: type
+          in: query
+          required: true
+          schema: { type: string, enum: [alerts, recap] }
+      responses:
+        '200':
+          description: Ce type de mail est coupé
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [type, email]
+                properties:
+                  type: { type: string, enum: [alerts, recap] }
+                  email: { type: string, description: Adresse masquée du compte, example: 'a***@example.org' }
+        '400':
+          description: Type de mail inconnu ou jeton absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Jeton inconnu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Lien de désinscription inconnu
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /me/settings:
+    get:
+      tags: [Mails]
+      operationId: getSettings
+      summary: Mes réglages de mails
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Réglages du compte connecté
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    patch:
+      tags: [Mails]
+      operationId: updateSettings
+      summary: Changer mes réglages de mails
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                alertsEnabled: { type: boolean }
+                recapEnabled: { type: boolean }
+      responses:
+        '200':
+          description: Réglages après modification
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+        '400':
+          description: Corps vide ou valeur qui n'est pas un booléen
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -678,6 +784,12 @@ components:
             error: erreur serveur
 
   schemas:
+    Settings:
+      type: object
+      required: [alertsEnabled, recapEnabled]
+      properties:
+        alertsEnabled: { type: boolean, description: Mail d'alertes après la vérification de nuit }
+        recapEnabled: { type: boolean, description: Récap hebdo du lundi 8 h }
     Error:
       type: object
       required: [error]

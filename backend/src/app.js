@@ -5,6 +5,7 @@ import path from 'node:path';
 import authRouter from './routes/auth.routes.js';
 import mediaRouter from './routes/media.routes.js';
 import meRouter from './routes/entries.routes.js';
+import { settingsRouter, unsubscribeRouter } from './routes/mail.routes.js';
 import { authenticate } from './middlewares/authenticate.js';
 import { notFound, errorHandler } from './middlewares/errorHandlers.js';
 
@@ -22,6 +23,8 @@ app.get('/docs', (req, res) => {
 // création des routes
 app.use('/auth', authRouter);
 app.use('/media', mediaRouter);
+app.use('/unsubscribe', unsubscribeRouter);            // public : le jeton du lien suffit
+app.use('/me/settings', authenticate, settingsRouter);
 app.use('/me', authenticate, meRouter);
 app.use(notFound); // doit être après toutes les routes
 app.use(errorHandler); // doit être après toutes les routes et après notFound
