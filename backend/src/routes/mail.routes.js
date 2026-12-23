@@ -25,6 +25,13 @@ unsubscribeRouter.post('/', validate({ query: unsubscribeSchema }), async (req, 
     }
 });
 
+// GET : une messagerie sans désinscription en un clic peut ouvrir l'adresse de l'en-tête
+// List-Unsubscribe dans le navigateur. On n'y change rien : direction la page de confirmation.
+unsubscribeRouter.get('/', (req, res) => {
+    const params = new URLSearchParams({ token: String(req.query.token ?? ''), type: String(req.query.type ?? '') });
+    return res.redirect(302, `/desinscription?${params}`);
+});
+
 // ---- Réglages du compte connecté (monté derrière authenticate dans app.js) ----
 export const settingsRouter = express.Router();
 

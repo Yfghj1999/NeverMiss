@@ -63,6 +63,11 @@ const GROUPS = [
  * @returns {{ subject, text, html, headers, count }} count = nombre de lignes (0 = rien à envoyer)
  */
 export function buildAlertMail(user, events, now, titles = new Map()) {
+    // La même nuit peut noter « date fixée » ET « dans la semaine » (ou « aujourd'hui ») pour le même
+    // épisode : une seule ligne, sous le titre le plus pressant.
+    const dayKey = (event) => `${event.source}:${event.sourceId}:${event.ref}`;
+    const urgent = new Set(events.filter((e) => e.type === 'soon' || e.type === 'today').map(dayKey));
+    events = events.filter((event) => !(event.type === 'date_set' && urgent.has(dayKey(event))));
     const lines = events.map((event) => ({ event, line: alertLine(event, now, titles) })).filter((l) => l.line);
     const sections = GROUPS
         .map(({ title, types }) => ({ title, lines: lines.filter((l) => types.includes(l.event.type)).map((l) => l.line) }))

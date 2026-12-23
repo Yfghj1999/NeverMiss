@@ -92,6 +92,18 @@ describe("Mail d'alertes", () => {
     expect((await sentAts()).every(Boolean)).toBe(true)
   })
 
+  it('one line per episode when its date is set within the week', async () => {
+    // la même nuit peut noter « date fixée » et « dans la semaine » pour le même épisode
+    await recordEvent(dateEvent(userId, 'date_set', 1, '2026-12-28T15:00:00Z'))
+    await recordEvent(dateEvent(userId, 'soon', 1, '2026-12-28T15:00:00Z'))
+    const { mails, send } = fakeSend()
+
+    await sendAlerts({ now, send })
+    expect(mails[0].text.match(/Œuvre 1/g)).toHaveLength(1)
+    expect(mails[0].text).toContain('Dans la semaine')
+    expect((await sentAts()).every(Boolean)).toBe(true)
+  })
+
   it('names the watched work of an added sequel', async () => {
     await createEntry(userId, { source: 'anilist', sourceId: 4, type: 'anime', title: 'Naruto Shippuden', status: 'watched' })
     await recordEvent({ userId, type: 'sequel', source: 'anilist', sourceId: 5, data: { title: 'Boruto', fromId: 4, added: true } })

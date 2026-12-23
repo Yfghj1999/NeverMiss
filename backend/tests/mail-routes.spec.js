@@ -63,11 +63,13 @@ describe('Désinscription et réglages des mails', () => {
     expect(await settingsOf(userId)).toEqual({ alertsEnabled: true, recapEnabled: true })
   })
 
-  it('GET on the unsubscribe URL changes nothing', async () => {
-    // un antivirus de messagerie ouvre les liens : seul un POST désinscrit
+  it('GET on the unsubscribe URL changes nothing and leads to the confirmation page', async () => {
+    // un antivirus de messagerie ouvre les liens : seul un POST désinscrit.
+    // Une messagerie sans désinscription en un clic ouvre l'adresse de l'en-tête : on l'envoie sur la page.
     const res = await request(createMailApp()).get(`/unsubscribe?token=${token}&type=alerts`)
 
-    expect(res.status).toBe(404)
+    expect(res.status).toBe(302)
+    expect(res.headers.location).toBe(`/desinscription?token=${token}&type=alerts`)
     expect(await settingsOf(userId)).toEqual({ alertsEnabled: true, recapEnabled: true })
   })
 
