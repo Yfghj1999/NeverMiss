@@ -64,6 +64,8 @@ async function load(keepOrder = false) {
 
 onMounted(load)
 
+const posterOf = ({ entry, work }) => entry.poster ?? work?.poster ?? null
+
 // ---- Libellés ----
 
 function seenLabel({ entry, work }) {
@@ -272,7 +274,8 @@ async function toggleSummary({ entry }) {
 
   <ul class="watching-list">
     <li v-for="item in items" :key="item.entry.id" class="row">
-      <img v-if="item.entry.poster" class="poster" :src="item.entry.poster" :alt="item.entry.title" />
+      <!-- l'entrée peut ne pas avoir d'affiche (suite ajoutée depuis un bandeau) : celle de la fiche sinon -->
+      <img v-if="posterOf(item)" class="poster" :src="posterOf(item)" :alt="item.entry.title" />
       <div v-else class="poster no-poster" />
 
       <div class="body">

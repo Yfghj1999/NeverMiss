@@ -37,6 +37,8 @@ async function load() {
 
 onMounted(load)
 
+const posterOf = ({ entry, work }) => entry.poster ?? work?.poster ?? null
+
 // « ép. 1 · jeudi 11 déc. 15:00 », sinon « pas encore datée »
 function stateLabel({ entry, work }) {
   if (entry.type === 'movie') return ''
@@ -71,7 +73,8 @@ async function removeEntry(entry) {
 
   <ul class="waiting-list">
     <li v-for="item in items" :key="item.entry.id" class="row">
-      <img v-if="item.entry.poster" class="poster" :src="item.entry.poster" :alt="item.entry.title" />
+      <!-- l'entrée peut ne pas avoir d'affiche (suite ajoutée depuis un bandeau) : celle de la fiche sinon -->
+      <img v-if="posterOf(item)" class="poster" :src="posterOf(item)" :alt="item.entry.title" />
       <div v-else class="poster no-poster" />
 
       <div class="body">

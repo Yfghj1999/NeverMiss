@@ -146,7 +146,7 @@ série terminée depuis plus de 2 ans.
 ### Reste à faire tout de suite
 
 1. **Clé TMDB** dans `.env` (`API_READ_ACCESS_TOKEN`) : sans elle, pas de recherche films/séries, pas de résumés, pas d'avertissement de saison.
-2. **Tour complet dans le navigateur** (rien des étapes 5 à 7 n'a encore été vu en vrai) : recherche → Je regarde → ✓ ép. N → rattrapage → Terminé — noter → suite proposée → À suivre → Déjà vu + bandeau.
+2. **Tour complet dans le navigateur** : ✅ fait le 23/12 côté anime (En cours, ✓ ép. N, rattrapage, Terminé — noter, suite proposée, recherche Je regarde / À suivre / + Déjà vu, bandeau de rattrapage, À suivre, Déjà vu ; aucune erreur JavaScript). Reste le côté films/séries, une fois la clé TMDB en place.
 3. **Mesurer** la proportion d'épisodes d'anime avec un résumé français sur TMDB (§2 bis, possible une fois la clé en place).
 
 ### Petits défauts connus (non corrigés)
@@ -155,7 +155,7 @@ série terminée depuis plus de 2 ans.
 - Les œuvres « Terminé — noter » sont tout en bas d'En cours.
 - Un résumé absent (épisode sorti le jour même) reste « pas disponible » 24 h au lieu d'environ 1 h.
 - Formulaire de rattrapage : Échap ne marche que dans le champ épisode.
-- Une suite ajoutée depuis un bandeau n'a pas d'affiche (la relation AniList n'en donne pas).
+- Le titre d'une suite ajoutée depuis un bandeau est le titre romaji (« Sousou no Frieren 2nd Season ») et non le titre anglais affiché par la recherche.
 - Un anime daté seulement par l'année en cours compte comme sorti dans la recherche.
 - Seules les suites directes sont signalées (pas la suite de la suite).
 - Fiches en cache depuis avant la mise à jour (≤ 6 h) : pas de tailles ni de dates de saison.
