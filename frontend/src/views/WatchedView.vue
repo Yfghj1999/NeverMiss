@@ -147,6 +147,7 @@ onMounted(loadFavorites)
         <input
           v-model="query"
           placeholder="Titre d'un film, d'une série ou d'un anime"
+          aria-label="Chercher dans Déjà vu"
           @input="search"
         />
         <button type="submit" class="btn-ghost" :disabled="loading">
@@ -276,7 +277,7 @@ onMounted(loadFavorites)
 /* ---- Ta note : étoiles violettes, comme dans la fenêtre de notation ---- */
 .stars {
   margin: 0 0 0.3rem;
-  color: var(--border-strong);   /* étoiles éteintes */
+  color: var(--text-faint);      /* étoiles éteintes */
   letter-spacing: 0.1em;
 }
 

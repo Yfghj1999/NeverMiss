@@ -25,7 +25,10 @@ const TYPE_CHIPS = [['all', 'Tout'], ['movie', 'Films'], ['tv', 'Séries'], ['an
 
 // « Masquer mes listes » : une œuvre ajoutée à l'instant reste visible le temps de son « ✓ Ajouté ! »
 const hiddenKeys = computed(() => new Set([...favoriteKeys.value].filter((key) => !justAdded.value.has(key))))
-const shown = computed(() => applyFilters(results.value, filters, hiddenKeys.value, keyOf))
+// Déconnecté (session expirée, page restée ouverte) : la pastille est cachée, le filtre ne doit plus agir
+const shown = computed(() =>
+  applyFilters(results.value, { ...filters, hideListed: filters.hideListed && auth.isLoggedIn }, hiddenKeys.value, keyOf),
+)
 
 function resetFilters() {
   Object.assign(filters, DEFAULT_FILTERS)
@@ -295,8 +298,9 @@ async function addFollow(film) {
     </label>
   </div>
 
+  <!-- l'erreur à part : une erreur d'ajout ne doit pas cacher la ligne des filtres -->
   <p v-if="error" class="error">{{ error }}</p>
-  <p v-else-if="searched && !loading && results.length === 0" class="info">Aucun résultat</p>
+  <p v-if="!error && searched && !loading && results.length === 0" class="info">Aucun résultat</p>
   <p v-else-if="results.length && shown.length === 0" class="info">
     Aucun résultat avec ces filtres ·
     <button type="button" class="link-like" @click="resetFilters">Réinitialiser les filtres</button>

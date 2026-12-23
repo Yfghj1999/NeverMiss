@@ -150,7 +150,7 @@ function submit() {
   background: none;
   font-size: 2rem;
   line-height: 1;
-  color: var(--border-strong);    /* étoile éteinte */
+  color: var(--text-faint);      /* étoile éteinte */
   transition: color 0.15s, transform 0.15s;
 }
 

@@ -18,8 +18,9 @@ export function isUpcoming(result, today = new Date()) {
   return !result.releaseDate || result.releaseDate > day
 }
 
-// Un champ année vide (ou effacé) ne filtre pas ; sinon c'est un nombre
-const isSet = (bound) => String(bound ?? '').trim() !== ''
+// Un champ année vide, effacé ou en cours de frappe (« 2 », « 20 », « 201 ») ne filtre pas :
+// une borne ne compte qu'à partir de 4 chiffres, sinon la liste se viderait à chaque touche
+const isSet = (bound) => Number(bound) >= 1000
 const yearOf = (result) => (result.releaseDate ? Number(result.releaseDate.slice(0, 4)) : null)
 
 // Tri qui met toujours les valeurs manquantes à la fin, quel que soit le sens
