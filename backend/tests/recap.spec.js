@@ -42,6 +42,10 @@ describe('Récap hebdo', () => {
     expect(await buildRecap(user, now, fakes([item({ airsAt: inDays(8) })]))).toBeNull()
   })
 
+  it("leaves next Monday's episode to next week's recap", async () => {
+    expect(await buildRecap(user, now, fakes([item({ airsAt: inDays(7) })]))).toBeNull()
+  })
+
   it('lists an episode airing in 3 days with its last-seen summary', async () => {
     const recap = await buildRecap(user, now, fakes([item({ airsAt: inDays(3) })]))
 

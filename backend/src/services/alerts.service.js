@@ -46,16 +46,22 @@ export function alertLine(event, now, titles = new Map()) {
     const { day, past } = whenLabel(data.airsAt, source, now);
     const verb = past ? 'est sorti' : 'sort';
     const doubt = CONFIDENCE[data.confidence] ?? '';
-    if (type === 'date_set') return `${data.title} — date fixée : ${verb} ${day}${doubt}`;
-    return `${data.title} — ${verb} ${day}${doubt}`;                          // today, soon
+    // « ép. 7 » / « S2 ép. 1 » : seulement si la nuit l'a noté (les événements d'avant le 23/12 ne l'ont pas)
+    const episode = data.number ? `${data.season ? `S${data.season} ` : ''}ép. ${data.number} ` : '';
+    if (type === 'date_set') return `${data.title} — date fixée : ${episode}${verb} ${day}${doubt}`;
+    return `${data.title} — ${episode}${verb} ${day}${doubt}`;                // today, soon
 }
 
-const GROUPS = [
-    { title: "Aujourd'hui", types: ['today'] },
-    { title: 'Dans la semaine', types: ['soon'] },
-    { title: 'Date fixée', types: ['date_set'] },
-    { title: 'Suites et saisons', types: ['sequel', 'season'] },
-];
+const GROUPS = ['Déjà sorti', "Aujourd'hui", 'Dans la semaine', 'Date fixée', 'Suites et saisons'];
+
+// Titre de la ligne, choisi le jour de l'ENVOI : un « jour J » envoyé en retard (échec la veille)
+// passe sous « Déjà sorti », un J-7 devenu jour J sous « Aujourd'hui ».
+function groupOf(event, now) {
+    if (event.type === 'sequel' || event.type === 'season') return 'Suites et saisons';
+    if (event.type === 'date_set') return 'Date fixée';
+    const days = dayDiff(parisDay(now), parisDay(event.data.airsAt));
+    return days < 0 ? 'Déjà sorti' : days === 0 ? "Aujourd'hui" : 'Dans la semaine';
+}
 
 /**
  * @param user { email, unsubscribeToken }
@@ -70,9 +76,9 @@ export function buildAlertMail(user, events, now, titles = new Map()) {
     events = events.filter((event) => !(event.type === 'date_set' && urgent.has(dayKey(event))));
     const lines = events.map((event) => ({ event, line: alertLine(event, now, titles) })).filter((l) => l.line);
     const sections = GROUPS
-        .map(({ title, types }) => ({ title, lines: lines.filter((l) => types.includes(l.event.type)).map((l) => l.line) }))
+        .map((title) => ({ title, lines: lines.filter((l) => groupOf(l.event, now) === title).map((l) => l.line) }))
         .filter((section) => section.lines.length > 0);
-    const hasToday = lines.some((l) => l.event.type === 'today');
+    const hasToday = lines.some((l) => groupOf(l.event, now) === "Aujourd'hui" || groupOf(l.event, now) === 'Déjà sorti');
     const subject = lines.length === 1 ? `NeverMiss — ${lines[0].line}` : `NeverMiss — ${lines.length} nouveautés`;
     const { text, html } = renderMail({
         heading: lines.length === 1 ? 'Du nouveau dans tes séries' : `${lines.length} nouveautés dans tes séries`,
@@ -100,31 +106,27 @@ export async function sendAlerts({ now = new Date(), send = sendMail } = {}) {
 
     let sent = 0;
     let failed = 0;
-    for (const events of byUser.values()) {
-        const { user } = events[0];
-        const ids = events.map((event) => event.id);
-        // alertes coupées : marqués quand même, pour ne pas garder un stock qui partirait à la réactivation
-        if (!user.alertsEnabled) {
-            await db.markEventsSent(ids, now);
-            continue;
-        }
+    for (const pending of byUser.values()) {
+        const { user } = pending[0];
+        // Réservés d'abord : si une autre nuit tourne en même temps, chaque événement n'est envoyé qu'une fois
+        const ids = await db.claimEvents(pending.map((event) => event.id), now);
+        if (ids.length === 0) continue;
+        const events = pending.filter((event) => ids.includes(event.id));
+        // alertes coupées : restent marqués, pour ne pas garder un stock qui partirait à la réactivation
+        if (!user.alertsEnabled) continue;
         const entries = await db.getEntriesByUserId(user.id);
         const titles = new Map(entries.map((entry) => [`${entry.source}:${entry.sourceId}`, entry.title]));
         const mail = buildAlertMail(user, events, now, titles);
-        if (mail.count === 0) {                          // que des événements qui ne s'envoient pas
-            await db.markEventsSent(ids, now);
-            continue;
-        }
+        if (mail.count === 0) continue;                  // que des événements qui ne s'envoient pas
         let result;
         try {
             result = await send({ to: user.email, subject: mail.subject, text: mail.text, html: mail.html, headers: mail.headers });
         } catch (error) {
             result = { success: false, error: error.message };
         }
-        if (result.success) {
-            await db.markEventsSent(ids, now);
-            sent += 1;
-        } else {
+        if (result.success) sent += 1;
+        else {
+            await db.releaseEvents(ids);                 // rendus : ils repartent la nuit suivante
             console.error(`Mail d'alertes non envoyé (compte ${user.id}) : ${result.error}`);
             failed += 1;
         }

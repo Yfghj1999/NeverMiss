@@ -18,12 +18,13 @@ const episodeLabel = (season, number) => (season ? `S${season} ép. ${number}` :
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 const cut = (text) => (text.length > SUMMARY_MAX ? `${text.slice(0, SUMMARY_MAX - 1).trimEnd()}…` : text);
 
-// Prochain épisode dans les 7 jours (jour de Paris, aujourd'hui compris), ou null
+// Prochain épisode dans les 7 jours (jour de Paris : aujourd'hui + 6 jours), ou null.
+// Le lundi suivant n'y est pas : il sera dans le récap de la semaine d'après (pas de doublon).
 function upcomingThisWeek(work, now) {
     const next = work?.nextEpisode?.value;
     if (!next?.airsAt) return null;
     const days = dayDiff(parisDay(now), parisDay(next.airsAt));
-    return days >= 0 && days <= 7 ? next : null;
+    return days >= 0 && days <= 6 ? next : null;
 }
 
 /**

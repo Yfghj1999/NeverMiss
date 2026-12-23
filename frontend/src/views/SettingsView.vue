@@ -9,6 +9,7 @@ const router = useRouter()
 const settings = ref(null)        // { alertsEnabled, recapEnabled } ; null = pas encore chargé
 const error = ref('')
 const saved = ref('')             // réglage qui vient d'être enregistré (« ✓ Enregistré » 2 s)
+const pending = ref('')           // réglage en cours d'enregistrement : son interrupteur attend la réponse
 
 const OPTIONS = [
   { key: 'alertsEnabled', title: 'Alertes', text: 'Un mail le matin quand il se passe quelque chose : suite annoncée, date fixée, sortie dans la semaine ou le jour même.' },
@@ -32,6 +33,9 @@ onMounted(async () => {
 })
 
 async function toggle(key) {
+  // un double clic rapide enverrait deux demandes qui peuvent revenir dans le désordre
+  if (pending.value === key) return
+  pending.value = key
   const value = !settings.value[key]
   settings.value[key] = value      // l'interrupteur bouge tout de suite…
   error.value = ''
@@ -52,6 +56,8 @@ async function toggle(key) {
   } catch (e) {
     settings.value[key] = !value   // …et revient si l'enregistrement a échoué
     error.value = e.message
+  } finally {
+    pending.value = ''
   }
 }
 </script>
@@ -77,6 +83,7 @@ async function toggle(key) {
           :aria-checked="settings[option.key]"
           :aria-label="option.title"
           :class="['switch', { on: settings[option.key] }]"
+          :aria-busy="pending === option.key"
           @click="toggle(option.key)"
         >
           <span class="knob" />

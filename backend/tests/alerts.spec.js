@@ -104,6 +104,40 @@ describe("Mail d'alertes", () => {
     expect((await sentAts()).every(Boolean)).toBe(true)
   })
 
+  it('two nights at the same time send one mail', async () => {
+    await recordEvent(dateEvent(userId, 'today', 1, '2026-12-24T15:00:00Z'))
+    const mails = []
+    // envoi lent : la 2e nuit démarre pendant que la 1re envoie encore
+    const slowSend = async (mail) => {
+      mails.push(mail)
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      return { success: true }
+    }
+
+    await Promise.all([sendAlerts({ now, send: slowSend }), sendAlerts({ now, send: slowSend })])
+    expect(mails).toHaveLength(1)
+  })
+
+  it('a failed mail releases its events for the next night', async () => {
+    await recordEvent(dateEvent(userId, 'today', 1, '2026-12-24T15:00:00Z'))
+    await sendAlerts({ now, send: fakeSend({ success: false, error: 'SMTP' }).send })
+    const next = fakeSend()
+
+    await sendAlerts({ now: new Date('2026-12-25T03:00:00Z'), send: next.send })
+    expect(next.mails).toHaveLength(1)
+  })
+
+  it('a late mail puts a past episode under « Déjà sorti »', async () => {
+    await recordEvent(dateEvent(userId, 'today', 1, '2026-12-24T15:00:00Z'))
+    await recordEvent(dateEvent(userId, 'soon', 2, '2026-12-28T15:00:00Z'))
+    const { mails, send } = fakeSend()
+
+    await sendAlerts({ now: new Date('2026-12-25T03:00:00Z'), send })   // envoyé le lendemain
+    expect(mails[0].text).not.toContain("Aujourd'hui")
+    expect(mails[0].text).toContain('Déjà sorti\n  • Œuvre 1 — est sorti hier')
+    expect(mails[0].text).toContain('Dans la semaine\n  • Œuvre 2')
+  })
+
   it('names the watched work of an added sequel', async () => {
     await createEntry(userId, { source: 'anilist', sourceId: 4, type: 'anime', title: 'Naruto Shippuden', status: 'watched' })
     await recordEvent({ userId, type: 'sequel', source: 'anilist', sourceId: 5, data: { title: 'Boruto', fromId: 4, added: true } })
@@ -132,6 +166,11 @@ describe("Lignes du mail d'alertes", () => {
 
   it('an AniList date has its Paris hour', () => {
     expect(alertLine(event('today', '2026-12-24T15:00:00Z'), now)).toContain('16 h')
+  })
+
+  it('gives the episode number when the night stored it', () => {
+    expect(alertLine(event('today', '2026-12-24T15:00:00Z', { season: null, number: 7 }), now)).toBe("Frieren — ép. 7 sort aujourd'hui à 16 h")
+    expect(alertLine(event('soon', '2026-12-30', { season: 2, number: 1 }, 'tmdb'), now)).toContain('Frieren — S2 ép. 1 sort le')
   })
 
   it('an unconfirmed date says so', () => {

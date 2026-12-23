@@ -142,7 +142,7 @@ describe('detectEvents', () => {
       ['soon', 11, '2026-12-30'],
       ['today', 12, '2026-12-23'],
     ])
-    expect(events[0].data).toMatchObject({ airsAt: '2026-12-30T15:00:00Z', confidence: 'unconfirmed' })
+    expect(events[0].data).toMatchObject({ airsAt: '2026-12-30T15:00:00Z', confidence: 'unconfirmed', season: null, number: 1 })
     expect(events.every((e) => e.action === null)).toBe(true)
   })
 

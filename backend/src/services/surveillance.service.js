@@ -103,7 +103,11 @@ function dateEvents(entry, work, snapshot, now) {
     const day = parisDay(airsAt);
     const event = (type) => ({
         userId: entry.userId, type, source: entry.source, sourceId: entry.sourceId, ref: day,
-        data: { title: work.title, airsAt, confidence: work.nextEpisode.confidence }, action: null,
+        data: {
+            title: work.title, airsAt, confidence: work.nextEpisode.confidence,
+            season: work.nextEpisode.value.season ?? null, number: work.nextEpisode.value.number ?? null,
+        },
+        action: null,
     });
     const events = [];
     if (snapshot && snapshot.nextAirsAt === null) events.push(event('date_set'));

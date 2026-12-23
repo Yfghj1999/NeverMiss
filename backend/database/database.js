@@ -325,13 +325,23 @@ export async function getPendingEvents() {
 }
 
 /**
- * Marque des événements comme envoyés (ou volontairement non envoyés : alertes coupées…)
- * @param ids ids des événements
- * @param at date de l'envoi
+ * Réserve des événements pour un envoi : chacun n'est pris que s'il n'est pas déjà envoyé (ou réservé
+ * par une autre nuit lancée en même temps). Une mise à jour par événement : SQLite la fait d'un bloc.
+ * @returns {Promise<number[]>} les ids réservés par CET appel
  */
-export async function markEventsSent(ids, at) {
+export async function claimEvents(ids, at) {
+    const claimed = [];
+    for (const id of ids) {
+        const { count } = await prisma.event.updateMany({ where: { id, sentAt: null }, data: { sentAt: at } });
+        if (count === 1) claimed.push(id);
+    }
+    return claimed;
+}
+
+/** Rend des événements réservés (mail raté) : ils repartiront la nuit suivante */
+export async function releaseEvents(ids) {
     if (ids.length === 0) return;
-    await prisma.event.updateMany({ where: { id: { in: ids } }, data: { sentAt: at } });
+    await prisma.event.updateMany({ where: { id: { in: ids } }, data: { sentAt: null } });
 }
 
 //endregion

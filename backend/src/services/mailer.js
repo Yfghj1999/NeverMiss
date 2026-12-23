@@ -7,10 +7,16 @@ import nodemailer from 'nodemailer';
 // « NeverMiss <alertes@notif.emaigne.fr> » → « alertes@notif.emaigne.fr »
 const addressOf = (from) => from.match(/<([^>]+)>/)?.[1] ?? from;
 
-function transportOptions(env) {
+export function transportOptions(env) {
+    const port = Number(env.SMTP_PORT ?? 587);
     const options = {
         host: env.SMTP_HOST,
-        port: Number(env.SMTP_PORT ?? 587),   // 587 : envoi avec STARTTLS (chiffrement négocié)
+        port,
+        secure: port === 465,          // 465 : TLS dès la connexion ; 587 : STARTTLS (chiffrement négocié)
+        // un serveur muet ne doit pas bloquer la nuit (par défaut nodemailer attend jusqu'à 10 min par mail)
+        connectionTimeout: 20_000,
+        greetingTimeout: 20_000,
+        socketTimeout: 30_000,
     };
     if (env.SMTP_USER) options.auth = { user: env.SMTP_USER, pass: env.SMTP_PASS };
     // Signature DKIM faite par nous : la clé publique est publiée chez OVH (TXT nm1._domainkey…).
