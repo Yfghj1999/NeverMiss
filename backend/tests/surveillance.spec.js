@@ -39,6 +39,23 @@ describe('detectEvents', () => {
     expect(events[0].action).toBeNull()
   })
 
+  it('suite film, OVA ou spécial : pas ajoutée (choix A)', () => {
+    // AniList range aussi les films et épisodes spéciaux dans les suites : seules les séries
+    // (TV, TV_SHORT, ONA, ou format pas encore connu) sont ajoutées
+    const events = detect({
+      entries: [entry()],
+      works: [animeWork([
+        { id: 2, title: 'Le film', format: 'MOVIE' },
+        { id: 3, title: 'Spécial', format: 'SPECIAL' },
+        { id: 4, title: 'OVA', format: 'OVA' },
+        { id: 5, title: 'Saison 2', format: 'TV' },
+        { id: 6, title: 'Annoncée', format: null },
+      ])],
+    })
+
+    expect(events.map((e) => e.sourceId)).toEqual([5, 6])
+  })
+
   it('pas de suite pour un anime En cours ou À suivre', () => {
     const works = [animeWork([{ id: 2, title: 'S2' }])]
 

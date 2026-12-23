@@ -862,6 +862,7 @@ components:
               id: { type: integer }
               title: { type: string }
               poster: { type: [string, 'null'], description: Affiche AniList de la suite }
+              format: { type: [string, 'null'], example: TV, description: 'Format AniList (TV, TV_SHORT, ONA, MOVIE, SPECIAL, OVA…), null si pas encore connu' }
               status: { type: string, example: NOT_YET_RELEASED }
               startYear: { type: [integer, 'null'] }
         checkedWith:

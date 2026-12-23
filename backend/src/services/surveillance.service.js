@@ -40,10 +40,15 @@ export function snapshotOf(work) {
 
 const workKey = (source, id) => `${source}:${id}`;
 
+// Formats AniList qui ne sont pas des séries : pas d'ajout automatique (choix d'Edouard, 23/12).
+// Un format pas encore connu (suite tout juste annoncée) compte comme une série.
+const NOT_A_SERIES = new Set(['MOVIE', 'SPECIAL', 'OVA', 'MUSIC']);
+
 // Suite(s) d'un anime Déjà vu. L'événement est noté même si la suite est déjà dans les listes
 // (added: false) : s'il la retire plus tard, elle ne sera pas réajoutée.
 function sequelEvents(entry, work, listed) {
-    return (work.sequels ?? []).map((sequel) => {
+    const series = (work.sequels ?? []).filter((sequel) => !NOT_A_SERIES.has(sequel.format));
+    return series.map((sequel) => {
         const added = !listed.has(`${entry.userId}:anilist:anime:${sequel.id}`);
         return {
             userId: entry.userId,
