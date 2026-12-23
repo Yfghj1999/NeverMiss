@@ -56,6 +56,22 @@ describe('Progression En cours', () => {
     expect(computeProgress(anime(10), finishedShow).finished).toBe(false)
   })
 
+  it('trie : les œuvres terminées juste après celles à voir', () => {
+    // « Terminé — noter » est l'action attendue : elle ne doit pas finir tout en bas
+    const item = (name, available, finished, airsAt = null) => ({
+      name,
+      progress: { available, next: null, finished },
+      work: work({ last: null, next: airsAt ? { season: null, number: 1, airsAt } : null }),
+    })
+    const items = [
+      item('à jour', 0, false, '2026-12-11T14:00:00.000Z'),
+      item('terminée', 0, true),
+      item('à voir', 2, false),
+    ]
+
+    expect(sortWatching(items).map((i) => i.name)).toEqual(['à voir', 'terminée', 'à jour'])
+  })
+
   it('trie : à voir d’abord, puis par date du prochain épisode', () => {
     const item = (name, available, airsAt) => ({
       name,

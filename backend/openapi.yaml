@@ -772,6 +772,9 @@ components:
           type: [number, 'null']
           description: Note moyenne sur 10 (TMDB ; AniList ramenée sur 10), 0 ou null = pas de note
           example: 8.9
+        upcoming:
+          type: boolean
+          description: Anime (AniList) seulement — pas encore sorti (`NOT_YET_RELEASED`), même si la date est passée ou réduite à l'année
         poster:
           type: [string, 'null']
           format: uri

@@ -127,6 +127,15 @@ describe('Routes des entrées de liste', () => {
     expect(response.status).toBe(400)
   })
 
+  it('refuse une saison pour un anime', async () => {
+    // une saison AniList = une œuvre : la progression d'un anime n'a pas de saison
+    const response = await request(createEntriesApp(userId))
+      .post('/me/entries')
+      .send({ ...KUSURIYA, progressSeason: 2 })
+
+    expect(response.status).toBe(400)
+  })
+
   it('accepte un film et une série qui ont le même id TMDB', async () => {
     // TMDB numérote films et séries séparément : film 550 et série 550 sont deux œuvres
     const app = createEntriesApp(userId)

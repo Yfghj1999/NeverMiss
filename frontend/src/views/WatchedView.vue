@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import MediaCard from '@/components/MediaCard.vue'
 import FavoriteModal from '@/components/FavoriteModal.vue'
+import { useConfirmClick } from '@/confirmClick'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -41,9 +42,8 @@ function search() {
   appliedQuery.value = query.value.trim().toLowerCase()
 }
 
-// id du favori en attente de confirmation (null = aucun)
-const confirmingId = ref(null)
-let confirmTimer = null
+// « Retirer » → « Confirmer ? » (double clic partagé avec En cours et À suivre)
+const { confirmingId, ask } = useConfirmClick()
 
 // favori en cours de modification (null = modale fermée)
 const editing = ref(null)
@@ -125,15 +125,7 @@ async function removeFavorite(id) {
 
 //  1er clic : demande confirmation pendant 3 s — 2e clic : supprime
 function askRemove(fav) {
-  if (confirmingId.value === fav.id) {
-    clearTimeout(confirmTimer)
-    confirmingId.value = null
-    removeFavorite(fav.id)
-    return
-  }
-  confirmingId.value = fav.id
-  clearTimeout(confirmTimer)
-  confirmTimer = setTimeout(() => (confirmingId.value = null), 3000)
+  ask(fav.id, () => removeFavorite(fav.id))
 }
 
 onMounted(loadFavorites)

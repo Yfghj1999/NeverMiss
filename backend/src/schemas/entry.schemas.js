@@ -24,6 +24,8 @@ export const entrySchema = z.object({
     progressEpisode: progress.progressEpisode.default(0),
 }).refine((e) => (e.source === 'anilist') === (e.type === 'anime'), {
     message: 'type : un anime vient d’AniList, un film ou une série vient de TMDB',
+}).refine((e) => e.type !== 'anime' || e.progressSeason === null, {
+    message: 'progressSeason : un anime n’a pas de saison (une saison AniList = une œuvre)',
 });
 
 // PATCH = modification partielle : chaque champ est facultatif, mais au moins un est requis

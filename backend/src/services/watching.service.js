@@ -62,19 +62,21 @@ export function computeProgress(entry, work) {
 }
 
 const hasToWatch = (item) => (item.progress?.available ?? 0) > 0;
+// 0 = épisodes à voir, 1 = terminée (« Terminé — noter » : l'action attendue), 2 = à jour
+const groupOf = (item) => (hasToWatch(item) ? 0 : item.progress?.finished ? 1 : 2);
 const nextAirsAt = (item) => item.work?.nextEpisode?.value?.airsAt ?? null;
 
 /**
  * Ordre de l'onglet : d'abord ce qui a des épisodes à voir (ordre reçu conservé : les plus
- * récemment modifiées d'abord), puis ce qui est à jour, par date du prochain épisode
+ * récemment modifiées d'abord), puis les œuvres terminées à noter, puis ce qui est à jour, par date du prochain épisode
  * (les œuvres sans date à la fin)
  * @param items
  * @returns {*[]} une nouvelle liste
  */
 export function sortWatching(items) {
     return [...items].sort((a, b) => {
-        if (hasToWatch(a) !== hasToWatch(b)) return hasToWatch(a) ? -1 : 1;
-        if (hasToWatch(a)) return 0; // sort est stable : l'ordre reçu est gardé
+        if (groupOf(a) !== groupOf(b)) return groupOf(a) - groupOf(b);
+        if (groupOf(a) < 2) return 0; // sort est stable : l'ordre reçu est gardé
         const dateA = nextAirsAt(a);
         const dateB = nextAirsAt(b);
         if (dateA === dateB) return 0;

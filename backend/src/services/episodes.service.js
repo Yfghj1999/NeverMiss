@@ -10,7 +10,8 @@ import { findTmdbForAnilist } from './mapping.service.js';
 // ou { success: false, reason: 'upstream', msg } si TMDB répond une erreur.
 
 const cache = new Map();
-const TTL = 24 * 60 * 60 * 1000; // 24 h : un résumé d'épisode ne change presque jamais
+const TTL = 24 * 60 * 60 * 1000;       // 24 h : un résumé d'épisode ne change presque jamais
+const EMPTY_TTL = 60 * 60 * 1000;        // 1 h sans résumé : TMDB l'ajoute souvent après la sortie
 
 const LANGUAGES = [['fr-FR', 'fr'], ['en-US', 'en']];
 
@@ -37,7 +38,8 @@ async function tmdbEpisodeOf(source, id, season, number) {
 export async function getEpisodeSummary(source, id, season, number) {
     const key = `${source}-${id}-${season}-${number}`;
     const hit = cache.get(key);
-    if (hit && Date.now() - hit.time < TTL) return { success: true, summary: hit.summary };
+    const ttl = hit?.summary.overview ? TTL : EMPTY_TTL;
+    if (hit && Date.now() - hit.time < ttl) return { success: true, summary: hit.summary };
 
     const summary = { season: source === 'tmdb' ? season : null, number, title: null, overview: null, language: null };
     const target = await tmdbEpisodeOf(source, id, season, number);

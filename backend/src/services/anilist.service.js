@@ -13,7 +13,7 @@ query ($id: Int) {
     coverImage { large }
     status episodes
     nextAiringEpisode { episode airingAt }
-    relations { edges { relationType node { id type title { romaji } status startDate { year } } } }
+    relations { edges { relationType node { id type title { romaji english } status startDate { year } } } }
   }
 }`;
 
@@ -54,7 +54,7 @@ const toShow = (m) => ({
         .filter((edge) => edge.relationType === 'SEQUEL' && edge.node.type === 'ANIME')
         .map(({ node }) => ({
             id: node.id,
-            title: node.title.romaji,
+            title: node.title.english ?? node.title.romaji, // comme le titre de l'œuvre
             status: node.status,
             startYear: node.startDate?.year ?? null,
         })),
@@ -89,6 +89,7 @@ query ($q: String) {
       startDate { year month day }
       averageScore
       description(asHtml: false)
+      status
     }
   }
 }`;
@@ -112,6 +113,8 @@ const toSearchResult = (m) => ({
     releaseDate: toReleaseDate(m.startDate),
     rating: m.averageScore ? m.averageScore / 10 : null, // AniList note sur 100, on affiche sur 10
     poster: m.coverImage?.large ?? null,
+    // la date ne suffit pas (AniList ne connaît parfois que l'année) : le statut dit si c'est sorti
+    upcoming: m.status === 'NOT_YET_RELEASED',
 });
 
 export async function searchAnime(q) {

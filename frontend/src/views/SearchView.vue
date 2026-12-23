@@ -141,7 +141,7 @@ async function loadCatchUp(film, entry) {
     if (!res.ok) return
     const work = await res.json()
     if (work.catchUp?.length) {
-      catchUp.value = { film, entry, notices: work.catchUp.map((notice) => ({ ...notice, done: false })) }
+      catchUp.value = { film, entry, notices: work.catchUp.map((notice) => ({ ...notice, result: null })) }
     }
   } catch {
     // rien : le rattrapage est un bonus
@@ -195,7 +195,7 @@ async function watchNotice(notice) {
       const data = await res.json().catch(() => null)
       throw new Error(data?.error ?? `Erreur ${res.status}`)
     }
-    notice.done = true
+    notice.result = res.status === 409 ? 'already' : 'added'   // 409 : peut-être dans Déjà vu, pas En cours
   } catch (e) {
     error.value = e.message
   }
@@ -203,6 +203,7 @@ async function watchNotice(notice) {
 
 // Série ou anime pas encore sorti (date future ou inconnue) → À suivre, sinon → En cours
 function followStatus(film) {
+  if (film.upcoming) return 'waiting'      // anime « pas encore sorti » pour AniList, quelle que soit la date
   const today = new Date().toISOString().slice(0, 10)
   return !film.releaseDate || film.releaseDate > today ? 'waiting' : 'watching'
 }
@@ -237,10 +238,10 @@ async function addFollow(film) {
   <div v-if="catchUp" class="catch-up">
     <p v-for="notice in catchUp.notices" :key="`${notice.kind}-${notice.id ?? notice.number}`">
       ⚠ Attention : {{ noticeLabel(notice) }}.
-      <button v-if="!notice.done" @click="watchNotice(notice)">
+      <button v-if="!notice.result" @click="watchNotice(notice)">
         {{ notice.kind === 'season' ? `Je regarde la saison ${notice.number}` : 'Je regarde' }}
       </button>
-      <span v-else class="info">✓ dans En cours</span>
+      <span v-else class="info">{{ notice.result === 'added' ? '✓ dans En cours' : '✓ déjà dans tes listes' }}</span>
     </p>
     <button class="close" @click="catchUp = null">Fermer</button>
   </div>

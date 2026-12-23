@@ -53,6 +53,21 @@ describe('Résumé d’un épisode', () => {
     expect(result.summary).toMatchObject({ overview: 'Walter White learns he has cancer.', language: 'en' })
   })
 
+  it('résumé absent : redemandé après 1 h', async () => {
+    // épisode sorti le jour même : TMDB n'a pas encore de résumé, il en aura un plus tard
+    vi.useFakeTimers({ toFake: ['Date'] })
+    let overview = ''
+    stubApis({ tmdb: () => reply({ name: 'Épisode 2', overview }) })
+    await getEpisodeSummary('tmdb', 1396, 1, 2)
+
+    overview = 'Walter cuisine.'
+    vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000) // 2 h plus tard
+    const later = await getEpisodeSummary('tmdb', 1396, 1, 2)
+    vi.useRealTimers()
+
+    expect(later.summary.overview).toBe('Walter cuisine.')
+  })
+
   it('anime sans correspondance → pas de résumé', async () => {
     const fetchMock = stubApis({ fribb: [], tmdb: () => reply({ overview: 'ne doit pas être appelé' }) })
 

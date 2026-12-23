@@ -151,16 +151,12 @@ série terminée depuis plus de 2 ans.
 
 ### Petits défauts connus (non corrigés)
 
-- Une suite déjà dans Déjà vu affiche quand même « ✓ dans En cours » / « ✓ dans À suivre ».
-- Les œuvres « Terminé — noter » sont tout en bas d'En cours.
-- Un résumé absent (épisode sorti le jour même) reste « pas disponible » 24 h au lieu d'environ 1 h.
-- Formulaire de rattrapage : Échap ne marche que dans le champ épisode.
-- Le titre d'une suite ajoutée depuis un bandeau est le titre romaji (« Sousou no Frieren 2nd Season ») et non le titre anglais affiché par la recherche.
-- Un anime daté seulement par l'année en cours compte comme sorti dans la recherche.
+Corrigés le 23/12 : liste mal nommée sur un 409, œuvres terminées en bas d'En cours, résumé absent gardé 24 h (1 h maintenant), Échap du rattrapage (+ « Annuler »), titre romaji des suites, anime daté par l'année seule, saison acceptée pour un anime, double clic de Déjà vu.
+
+Restent :
+
 - Seules les suites directes sont signalées (pas la suite de la suite).
 - Fiches en cache depuis avant la mise à jour (≤ 6 h) : pas de tailles ni de dates de saison.
-- L'API accepte une saison (`progressSeason`) pour un anime.
-- Déjà vu garde sa propre logique de double clic (pas `confirmClick.js`).
 - Étapes 2-3 : AniList « 200 + erreurs » traité comme introuvable ; vérification ratée mise en cache 6 h ; anime annulé sans dernier épisode ; années inconnues considérées égales dans les doublons ; erreur de base pendant le dédoublonnage → 500.
 - Au-delà d'une trentaine d'anime suivis, l'expiration simultanée des fiches peut dépasser la limite AniList (30 req/min) : l'app affiche les infos en cache et se rétablit ; requêtes groupées (`id_in`) à faire plus tard.
 

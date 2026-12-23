@@ -175,7 +175,7 @@ async function saveRating({ rating: stars, comment }) {
     rating.value = null
     // AniList connaît les suites (même seulement annoncées) : on propose de les suivre
     if (work?.sequels?.length) {
-      sequelOffer.value = { title: entry.title, sequels: work.sequels.map((s) => ({ ...s, added: false })) }
+      sequelOffer.value = { title: entry.title, sequels: work.sequels.map((s) => ({ ...s, result: null })) }
     }
     items.value = items.value.filter((i) => i.entry.id !== entry.id)   // partie dans Déjà vu
   } catch (e) {
@@ -204,7 +204,7 @@ async function addSequel(sequel) {
       error.value = data?.error ?? `Erreur ${res.status}`
       return
     }
-    sequel.added = true
+    sequel.result = res.status === 409 ? 'already' : 'added'   // 409 : peut-être dans Déjà vu, pas À suivre
   } catch (e) {
     error.value = e.message
   }
@@ -261,8 +261,8 @@ async function toggleSummary({ entry }) {
       <li v-for="sequel in sequelOffer.sequels" :key="sequel.id">
         {{ sequel.title }}
         <span v-if="SEQUEL_STATUS[sequel.status]" class="state">({{ SEQUEL_STATUS[sequel.status] }})</span>
-        <button v-if="!sequel.added" @click="addSequel(sequel)">À suivre</button>
-        <span v-else class="state">✓ dans À suivre</span>
+        <button v-if="!sequel.result" @click="addSequel(sequel)">À suivre</button>
+        <span v-else class="state">{{ sequel.result === 'added' ? '✓ dans À suivre' : '✓ déjà dans tes listes' }}</span>
       </li>
     </ul>
     <button class="link-like" @click="sequelOffer = null">Fermer</button>
@@ -284,14 +284,16 @@ async function toggleSummary({ entry }) {
         <!-- div et pas p : un <form> ne peut pas être dans un <p> -->
         <div class="line">
           <!-- rattrapage : un clic sur « vu : … » permet de taper le numéro -->
-          <form v-if="editingId === item.entry.id" class="edit" @submit.prevent="saveEdit(item)">
+          <!-- Échap (depuis n'importe quel champ) ou « Annuler » referme sans rien changer -->
+          <form v-if="editingId === item.entry.id" class="edit" @submit.prevent="saveEdit(item)"
+            @keydown.esc="editingId = null">
             vu :
             <template v-if="item.entry.type === 'tv'">
               S <input v-model="editSeason" type="number" min="1" aria-label="Saison" />
             </template>
-            ép. <input ref="editInput" v-model="editEpisode" type="number" min="0" aria-label="Épisode"
-              @keydown.esc="editingId = null" />
+            ép. <input ref="editInput" v-model="editEpisode" type="number" min="0" aria-label="Épisode" />
             <button type="submit">OK</button>
+            <button type="button" class="link-like" @click="editingId = null">Annuler</button>
           </form>
           <button v-else-if="item.progress" class="seen" title="Changer où j’en suis" @click="startEdit(item)">
             vu : {{ seenLabel(item) }}
