@@ -1,0 +1,49 @@
+// Vérification de nuit : lancée chaque nuit à 4 h par une tâche planifiée alwaysdata.
+//   node backend/src/jobs/nightly.js
+// Relançable sans risque : chaque événement a une clé unique, rien n'est fait deux fois.
+import '../config.js'; // en premier : charge le .env
+import { setTimeout as sleep } from 'node:timers/promises';
+import * as db from '../../database/database.js';
+import { runBackup } from './backup.js';
+import { applyEvents, detectEvents, parisDay, refreshAll, snapshotOf } from '../services/surveillance.service.js';
+import { getWaiting } from '../services/watching.service.js';
+
+const countWaiting = async () => (await db.getAllEntries()).filter((e) => e.status === 'waiting').length;
+
+/**
+ * Une nuit complète. Les paramètres servent aux tests (pas d'attente, pas de réseau).
+ * @returns {Promise<{works: number, failed: number, events: number, promoted: number}>}
+ */
+export async function runNightly({ now = new Date(), wait = sleep, backup = runBackup, refresh = refreshAll } = {}) {
+    await backup();
+    // Lues AVANT les passages en En cours : une œuvre À suivre qui démarre aujourd'hui garde son jour J
+    const entries = await db.getAllEntries();
+    const { works, failed } = await refresh(await db.getFollowedWorks(), { wait });
+    const snapshots = await db.getSnapshots();
+    const events = await applyEvents(detectEvents({ entries, works, snapshots, now }));
+    // Photo prise seulement pour les œuvres rafraîchies : une panne ne doit pas effacer ce qu'on savait
+    for (const work of works.values()) await db.saveSnapshot(work.source, work.id, snapshotOf(work));
+
+    // Passages À suivre → En cours pour tout le monde (même règle qu'à l'ouverture des listes)
+    const waitingBefore = await countWaiting();
+    for (const userId of await db.getUserIdsWithEntries('waiting')) await getWaiting(userId);
+    const promoted = waitingBefore - (await countWaiting());
+
+    return { works: works.size + failed, failed, events, promoted };
+}
+
+// Lancé directement : journal dans les logs de la tâche alwaysdata, puis process.exit
+// (sinon la connexion à la base garderait le processus en vie).
+if (import.meta.main) {
+    const start = Date.now();
+    console.log(`Nuit du ${parisDay(new Date())} : début`);
+    try {
+        const s = await runNightly();
+        const seconds = Math.round((Date.now() - start) / 1000);
+        console.log(`Nuit : ${s.works} œuvres, ${s.failed} en panne, ${s.events} événements, ${s.promoted} passages en En cours (${seconds} s)`);
+        process.exit(0);
+    } catch (error) {
+        console.error('Nuit interrompue :', error);
+        process.exit(1);
+    }
+}

@@ -1,4 +1,6 @@
 import * as db from '../../database/database.js';
+import { getAnimeBatch, BATCH_SIZE } from './anilist.service.js';
+import { refreshWork } from './works.service.js';
 
 // Vérification de nuit : ce qui a changé depuis la veille, pour chaque utilisateur.
 // detectEvents est pure (ni réseau, ni base) : facile à tester ; applyEvents enregistre et agit.
@@ -148,4 +150,48 @@ export async function applyEvents(planned) {
         }
     }
     return created;
+}
+
+const ANILIST_PAUSE = 2500; // entre deux paquets AniList : au plus 24 requêtes/min (limite 30)
+const SERIES_PAUSE = 1100;  // entre deux séries : 2 appels TVmaze chacune → au plus 20 / 11 s (limite ~20 / 10 s)
+
+/**
+ * Rafraîchit toutes les œuvres suivies, en ignorant le cache et en respectant les limites des API.
+ * Une œuvre en panne est comptée dans failed et absente de works : elle ne générera aucun événement.
+ * @param works résultat de getFollowedWorks
+ * @param wait attente en ms (remplacée dans les tests)
+ * @returns {Promise<{works: Map<string, object>, failed: number}>}
+ */
+export async function refreshAll(works, { wait }) {
+    const refreshed = new Map();
+    let failed = 0;
+    const keep = (source, id, result) => {
+        if (result.success) refreshed.set(workKey(source, id), result.work);
+        else failed++;
+    };
+
+    const animeIds = works.filter((w) => w.source === 'anilist').map((w) => w.sourceId);
+    for (let i = 0; i < animeIds.length; i += BATCH_SIZE) {
+        if (i > 0) await wait(ANILIST_PAUSE);
+        const ids = animeIds.slice(i, i + BATCH_SIZE);
+        let batch;
+        try {
+            batch = await getAnimeBatch(ids);
+        } catch (err) {
+            console.warn(`Paquet AniList en panne : ${err.message}`);
+            failed += ids.length;
+            continue;
+        }
+        for (const id of ids) {
+            const ref = batch.get(id);
+            keep('anilist', id, ref.success ? await refreshWork('anilist', id, { anilistRef: ref }) : ref);
+        }
+    }
+
+    const seriesIds = works.filter((w) => w.source === 'tmdb').map((w) => w.sourceId);
+    for (const [index, id] of seriesIds.entries()) {
+        if (index > 0) await wait(SERIES_PAUSE);
+        keep('tmdb', id, await refreshWork('tmdb', id));
+    }
+    return { works: refreshed, failed };
 }

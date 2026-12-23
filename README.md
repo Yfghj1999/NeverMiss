@@ -203,7 +203,15 @@ pour les autres adresses (`backend/src/site.js`, activé par `NODE_ENV=productio
 
 - site Node.js, adresse `nevermiss.emaigne.fr`, commande
   `node /home/artisan-tech/nevermiss/backend/src/server.js`, HTTPS forcé ;
-- tâche planifiée chaque jour à 3 h 50 : `node /home/artisan-tech/nevermiss/backend/src/jobs/backup.js`.
+- tâche planifiée chaque jour à **4 h** : `node /home/artisan-tech/nevermiss/backend/src/jobs/nightly.js`
+  (vérification de nuit, sauvegarde comprise). Son journal, dans les logs de la tâche, donne une ligne
+  par nuit : œuvres vérifiées, pannes, événements, passages en En cours.
+
+**La nuit** (`backend/src/jobs/nightly.js`) : sauvegarde → rafraîchissement de toutes les séries et
+anime suivis (AniList par paquets de 50) → comparaison avec la photo de la veille → suite d'un anime
+Déjà vu ajoutée à À suivre, nouvelle saison d'une série Déjà vu → retour en À suivre, dates fixées,
+J-7 et jour J notés → passages À suivre → En cours. Chaque événement a une clé unique (table `Event`) :
+relancer la nuit ne fait rien deux fois, et une suite retirée ne revient jamais.
 
 **Déployer** une nouvelle version : pousser `main`, puis depuis la racine du dépôt (Git Bash)
 

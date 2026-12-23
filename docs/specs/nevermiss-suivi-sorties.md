@@ -138,9 +138,15 @@ série terminée depuis plus de 2 ans.
 **En ligne depuis le 23/12/2026** sur https://nevermiss.emaigne.fr (alwaysdata, compte
 `artisan-tech`) : livrable 1 du chantier 2 (`docs/superpowers/plans/2026-12-23-mise-en-ligne.md`).
 Un seul site Node (API sous `/api` + front), base `~/data/nevermiss.db`, sauvegarde chaque nuit
-à 3 h 50 et avant chaque migration (7 jours gardés), déploiement `bash deploy.sh`, redémarrage
+et avant chaque migration (7 jours gardés), déploiement `bash deploy.sh`, redémarrage
 par le fichier surveillé `~/nevermiss/.restart` (pas de jeton d'API alwaysdata). Mode d'emploi :
 section « Mise en ligne » du README.
+
+**Vérification de nuit** (livrable 2, 23/12/2026, `docs/superpowers/plans/2026-12-23-verification-de-nuit.md`) :
+chaque nuit à 4 h, toutes les séries et anime suivis sont rafraîchis et comparés à la veille ; la suite
+d'un anime Déjà vu est ajoutée à À suivre, une série Déjà vu qui a une nouvelle saison y repasse,
+les dates fixées / J-7 / jour J des œuvres À suivre sont notés (table `Event`), puis les passages
+À suivre → En cours sont faits pour tous. Les alertes par mail (livrable 3) liront ces événements.
 
 ### Décisions prises en route (à revoir si besoin)
 
