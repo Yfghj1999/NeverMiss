@@ -221,7 +221,7 @@ relancer la nuit ne fait rien deux fois, et une suite retirée ne revient jamais
   toucher à la messagerie OVH de `emaigne.fr`. Envoi par le SMTP d'alwaysdata (`smtp-artisan-tech.alwaysdata.net`, 587),
   **signature DKIM faite par l'app** (nodemailer) avec la clé privée du `.env` du serveur.
 - `.env` du serveur : `APP_URL`, `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`/`SMTP_PASS` si le serveur
-  les demande, `DKIM_DOMAIN=mail.emaigne.fr`, `DKIM_SELECTOR=nm1`, `DKIM_PRIVATE_KEY` (une ligne, `
+  les demande, `DKIM_DOMAIN=mail.emaigne.fr`, `DKIM_SELECTOR=nm1`, `DKIM_PRIVATE_KEY` (une ligne, retours écrits `
 `). Voir `.env.example`.
 - DNS chez OVH (zone `emaigne.fr`) :
 
