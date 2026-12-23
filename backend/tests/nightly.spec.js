@@ -20,7 +20,8 @@ function fakeRefresh(works) {
   }
 }
 
-const night = (refresh) => runNightly({ now, refresh, backup: async () => {}, wait: async () => {} })
+// alerts : faux envoi (le mail d'alertes a ses propres tests, alerts.spec.js)
+const night = (refresh) => runNightly({ now, refresh, backup: async () => {}, wait: async () => {}, alerts: async () => ({ sent: 0, failed: 0 }) })
 
 describe('Tâche de nuit', () => {
   beforeEach(async () => {

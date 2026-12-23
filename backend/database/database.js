@@ -311,6 +311,29 @@ export async function recordEvent({ userId, type, source, sourceId, ref = '', da
     }
 }
 
+/**
+ * Événements pas encore envoyés par mail, avec leur utilisateur (adresse, réglages, jeton)
+ * @returns {Promise<Array>} data déjà décodé (objet), du plus ancien au plus récent
+ */
+export async function getPendingEvents() {
+    const events = await prisma.event.findMany({
+        where: { sentAt: null },
+        include: { user: true },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return events.map((event) => ({ ...event, data: JSON.parse(event.data) }));
+}
+
+/**
+ * Marque des événements comme envoyés (ou volontairement non envoyés : alertes coupées…)
+ * @param ids ids des événements
+ * @param at date de l'envoi
+ */
+export async function markEventsSent(ids, at) {
+    if (ids.length === 0) return;
+    await prisma.event.updateMany({ where: { id: { in: ids } }, data: { sentAt: at } });
+}
+
 //endregion
 
 //region Sauvegarde

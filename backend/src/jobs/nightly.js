@@ -7,14 +7,15 @@ import * as db from '../../database/database.js';
 import { runBackup } from './backup.js';
 import { applyEvents, detectEvents, parisDay, refreshAll, snapshotOf } from '../services/surveillance.service.js';
 import { getWaiting } from '../services/watching.service.js';
+import { sendAlerts } from '../services/alerts.service.js';
 
 const countWaiting = async () => (await db.getAllEntries()).filter((e) => e.status === 'waiting').length;
 
 /**
  * Une nuit complète. Les paramètres servent aux tests (pas d'attente, pas de réseau).
- * @returns {Promise<{works: number, failed: number, events: number, promoted: number}>}
+ * @returns {Promise<{works: number, failed: number, events: number, promoted: number, mails: {sent: number, failed: number}}>}
  */
-export async function runNightly({ now = new Date(), wait = sleep, backup = runBackup, refresh = refreshAll } = {}) {
+export async function runNightly({ now = new Date(), wait = sleep, backup = runBackup, refresh = refreshAll, alerts = sendAlerts } = {}) {
     await backup();
     // Lues AVANT les passages en En cours : une œuvre À suivre qui démarre aujourd'hui garde son jour J
     const entries = await db.getAllEntries();
@@ -43,7 +44,11 @@ export async function runNightly({ now = new Date(), wait = sleep, backup = runB
     for (const userId of await db.getUserIdsWithEntries('waiting')) await getWaiting(userId);
     const promoted = waitingBefore - (await countWaiting());
 
-    return { works: works.size + failed, failed, events, promoted };
+    // En dernier : les listes ont fini de bouger. Un mail raté ne fait pas échouer la nuit,
+    // ses événements restent en attente et repartent la nuit suivante.
+    const mails = await alerts({ now });
+
+    return { works: works.size + failed, failed, events, promoted, mails };
 }
 
 // Lancé directement : journal dans les logs de la tâche alwaysdata, puis process.exit
@@ -54,7 +59,7 @@ if (import.meta.main) {
     try {
         const s = await runNightly();
         const seconds = Math.round((Date.now() - start) / 1000);
-        console.log(`Nuit : ${s.works} œuvres, ${s.failed} en panne, ${s.events} événements, ${s.promoted} passages en En cours (${seconds} s)`);
+        console.log(`Nuit : ${s.works} œuvres, ${s.failed} en panne, ${s.events} événements, ${s.promoted} passages en En cours, ${s.mails.sent} mails envoyés, ${s.mails.failed} en échec (${seconds} s)`);
         process.exit(0);
     } catch (error) {
         console.error('Nuit interrompue :', error);
