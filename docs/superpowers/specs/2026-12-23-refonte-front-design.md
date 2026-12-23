@@ -68,7 +68,7 @@ The filters work **in the browser, on the results already received**, with no ex
 1. **Type**: Tout / Films / Séries / Anime (one choice, Tout by default).
 2. **Sortie**: Sorti / À venir. You can turn on one, the other, or neither (= everything). "À venir" uses the same rule as the "À suivre" button today: `upcoming`, or a future or unknown date.
 3. **Masquer mes listes**: hides the works that are already in one of my lists. It reuses the lists already loaded by the page, and only shows when logged in.
-4. **Tri**: pertinence (the order received, by default) / note (highest first) / plus récent (release date, missing dates last).
+4. **Tri**: pertinence (the order received, by default) / note (highest first, unrated last) / plus récent (release date, missing dates last; a date can be just a year `AAAA`).
 5. **Année**: two small "de" / "à" fields on the release year. A result with no date is hidden as soon as a bound is set.
 
 The filters **stay in place** from one search to the next. A "N résultats sur M" counter shows up when a filter hides something, with a "Réinitialiser les filtres" link.
