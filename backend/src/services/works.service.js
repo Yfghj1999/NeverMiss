@@ -27,8 +27,9 @@ async function tryCheck(fetchCheck) {
     }
 }
 
-async function buildAnime(anilistId) {
-    const ref = await getAnime(anilistId);
+// ref : fiche AniList déjà récupérée (par paquet, la nuit) ; sinon on la demande
+async function buildAnime(anilistId, prefetched) {
+    const ref = prefetched ?? await getAnime(anilistId);
     if (!ref.success) return ref;
     const mapping = await findTmdbForAnilist(anilistId);
     const check = mapping ? await tryCheck(() => getTvShow(mapping.tmdbId)) : null;
@@ -70,4 +71,23 @@ export async function getWork(source, id) {
         return { success: true, work: { ...cached.data, stale: true } };
     }
     return result;
+}
+
+/**
+ * Vérification de nuit : fiche reconstruite en ignorant le cache, puis mise en cache.
+ * Ne lève jamais : une panne (réseau ou source) est renvoyée comme un échec, pour que la nuit
+ * continue avec les autres œuvres.
+ * @param source 'anilist' | 'tmdb'
+ * @param id
+ * @param anilistRef résultat de getAnimeBatch pour cet anime (évite un appel AniList de plus)
+ * @returns {Promise<{success: true, work} | {success: false, reason: string, msg: string}>}
+ */
+export async function refreshWork(source, id, { anilistRef } = {}) {
+    try {
+        const result = source === 'anilist' ? await buildAnime(id, anilistRef) : await buildSeries(id);
+        if (result.success) await db.saveCachedWork(source, id, result.work);
+        return result;
+    } catch (err) {
+        return { success: false, reason: 'upstream', msg: err.message };
+    }
 }

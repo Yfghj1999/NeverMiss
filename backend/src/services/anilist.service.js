@@ -5,17 +5,30 @@
 
 const ANILIST_URL = 'https://graphql.anilist.co';
 
-const QUERY = `
-query ($id: Int) {
-  Media(id: $id, type: ANIME) {
+// Champs d'une fiche, partagés par la requête d'une œuvre et celle par paquets (même format)
+const MEDIA_FIELDS = `
     id idMal
     title { romaji english }
     coverImage { large }
     status episodes
     nextAiringEpisode { episode airingAt }
-    relations { edges { relationType node { id type title { romaji english } status startDate { year } } } }
+    relations { edges { relationType node { id type title { romaji english } status startDate { year } } } }`;
+
+const QUERY = `
+query ($id: Int) {
+  Media(id: $id, type: ANIME) {${MEDIA_FIELDS}
   }
 }`;
+
+// Vérification de nuit : jusqu'à 50 œuvres en une requête (limite AniList : 30 requêtes/min)
+const BATCH_QUERY = `
+query ($ids: [Int]) {
+  Page(perPage: 50) {
+    media(id_in: $ids, type: ANIME) {${MEDIA_FIELDS}
+    }
+  }
+}`;
+export const BATCH_SIZE = 50;
 
 const STATUS = {
     NOT_YET_RELEASED: 'upcoming',
@@ -73,6 +86,31 @@ export async function getAnime(anilistId) {
     const { data } = await response.json();
     if (!data?.Media) return { success: false, reason: 'not_found', msg: 'œuvre AniList introuvable' };
     return { success: true, show: toShow(data.Media) };
+}
+
+/**
+ * Plusieurs fiches AniList en une requête (vérification de nuit)
+ * @param ids au plus BATCH_SIZE identifiants
+ * @returns {Promise<Map<number, {success: boolean, show?, reason?, msg?}>>} une réponse par id demandé :
+ *   absent de la réponse → not_found ; AniList en erreur → upstream pour tous. Une panne réseau est levée.
+ */
+export async function getAnimeBatch(ids) {
+    if (ids.length > BATCH_SIZE) throw new Error(`getAnimeBatch : au plus ${BATCH_SIZE} ids (${ids.length} reçus)`);
+    const response = await fetch(ANILIST_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ query: BATCH_QUERY, variables: { ids } }),
+        signal: AbortSignal.timeout(15000), // 50 fiches : plus long qu'une seule
+    });
+    if (!response.ok) {
+        const failure = { success: false, reason: 'upstream', msg: `AniList a répondu ${response.status}` };
+        return new Map(ids.map((id) => [id, failure]));
+    }
+    const { data } = await response.json();
+    const found = new Map((data?.Page?.media ?? []).map((m) => [m.id, m]));
+    return new Map(ids.map((id) => [id, found.has(id)
+        ? { success: true, show: toShow(found.get(id)) }
+        : { success: false, reason: 'not_found', msg: 'œuvre AniList introuvable' }]));
 }
 
 // ── Recherche d'anime (pour la recherche unifiée), avec cache mémoire de 10 min ──
