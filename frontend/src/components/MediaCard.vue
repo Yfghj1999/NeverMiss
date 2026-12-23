@@ -111,11 +111,18 @@ defineProps({
 .actions :slotted(button) {
   flex: 1;
   min-width: 0;                  /* autorise le bouton à rétrécir sous la largeur de son texte */
-  padding-left: 0.4em;
-  padding-right: 0.4em;
-  font-size: 0.85rem;            /* « Confirmer ? » tient sur une demi-carte */
+  padding-left: 0.25em;
+  padding-right: 0.25em;
+  font-size: 0.82rem;            /* « Confirmer ? » tient sur une demi-carte, même à 360 px */
   white-space: nowrap;           /* interdit le retour à la ligne : hauteur toujours fixe */
   overflow: hidden;              /* filet de sécurité : si le texte ne tient vraiment pas… */
   text-overflow: ellipsis;       /* …il se termine par « … » au lieu de déborder */
+}
+
+/* Très petits téléphones (≤ 380 px) : demi-carte plus étroite, texte un cran plus petit */
+@media (max-width: 380px) {
+  .actions :slotted(button) {
+    font-size: 0.76rem;
+  }
 }
 </style>

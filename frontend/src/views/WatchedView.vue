@@ -149,7 +149,7 @@ onMounted(loadFavorites)
           placeholder="Titre d'un film, d'une série ou d'un anime"
           @input="search"
         />
-        <button type="submit" :disabled="loading">
+        <button type="submit" class="btn-ghost" :disabled="loading">
           {{ loading ? 'Recherche…' : 'Rechercher' }}
         </button>
       </form>
@@ -185,14 +185,11 @@ onMounted(loadFavorites)
         <p v-if="fav.comment" class="comment" :title="fav.comment">« {{ fav.comment }} »</p>
 
         <template #actions>
-          <button
-            class="edit-button"
-            @click="openEdit(fav)"
-          >
+          <button class="btn-ghost" @click="openEdit(fav)">
             Modifier
           </button>
           <button
-            class="remove-button"
+            class="btn-ghost remove-button"
             :class="{ confirming: confirmingId === fav.id }"
             @click="askRemove(fav)"
           >
@@ -217,32 +214,48 @@ onMounted(loadFavorites)
 </template>
 
 <style scoped>
+.page-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;         /* aligne le compteur sur la ligne de base du titre */
+  gap: 1rem;
+}
+
+.count {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+/* Recherche + tri : une ligne sur ordinateur, deux sur téléphone (flex-wrap) */
+.favorites-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1.5rem;
+}
+
 .search-bar {
   display: flex;
-  flex: 1;
+  gap: 0.5rem;
+  flex: 1 1 260px;               /* prend la place libre, passe seule sur sa ligne sous 260 px */
+  min-width: 0;
 }
 
 .search-bar input {
   flex: 1;
-}
-
-.favorites-controls {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 2rem;
+  min-width: 0;                  /* sinon le champ refuse de rétrécir et la page déborde */
 }
 
 .sort-control {
+  flex: 1 1 200px;
   display: flex;
-  align-items: center;
 }
 
+/* select sans la flèche du système : on la dessine avec deux dégradés */
 .sort-control select {
-  height: calc(2.7em + 2px);
-  padding: 0.6em 2.5em 0.6em 0.8em;
-  border: 1px solid var(--bg);
-  background: var(--surface);
+  flex: 1;
+  padding-right: 2.2em;
   background-image:
     linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
     linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
@@ -251,8 +264,6 @@ onMounted(loadFavorites)
     calc(100% - 0.8em) 50%;
   background-size: 0.25em 0.25em;
   background-repeat: no-repeat;
-  color: var(--text);
-  font: inherit;
   cursor: pointer;
   appearance: none;
 }
@@ -262,33 +273,23 @@ onMounted(loadFavorites)
   color: var(--text);
 }
 
-.page-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;         /* aligne le compteur sur la ligne de base du titre */
-}
-
-.count,
-.info {
-  color: var(--text-muted);
-}
-
-/* ---- Ta note ---- */
+/* ---- Ta note : étoiles violettes, comme dans la fenêtre de notation ---- */
 .stars {
-  margin: 0 0.6rem 0.4rem;
-  color: var(--disabled);        /* étoiles éteintes */
+  margin: 0 0 0.3rem;
+  color: var(--border-strong);   /* étoiles éteintes */
   letter-spacing: 0.1em;
 }
 
 .stars .on {
-  color: var(--accent-text);     /* étoiles allumées, comme dans la modale */
+  color: var(--accent);
 }
 
 /* ---- Ton commentaire : 2 lignes max puis « … » ---- */
 .comment {
-  margin: 0 0.6rem 0.6rem;
-  font-size: 0.9rem;
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
   font-style: italic;
+  color: var(--text-muted);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -296,21 +297,9 @@ onMounted(loadFavorites)
   overflow: hidden;
 }
 
-/* ---- Bouton Retirer : blanc au repos, rouge pour confirmer ---- */
-.remove-button {
-  background: #fff;
-  border-color: #fff;
-  color: #000;
-}
-
-.remove-button:hover {
-  background: #ddd;              /* légèrement grisé au survol */
-  border-color: #ddd;
-}
-
+/* ---- Retirer : rouge quand il attend la confirmation ---- */
 .remove-button.confirming {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
+  border-color: var(--error);
+  color: var(--error);
 }
 </style>

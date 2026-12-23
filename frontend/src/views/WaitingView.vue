@@ -72,18 +72,18 @@ async function removeEntry(entry) {
   </p>
 
   <ul class="waiting-list">
-    <li v-for="item in items" :key="item.entry.id" class="row">
+    <li v-for="item in items" :key="item.entry.id" class="card row">
       <!-- l'entrée peut ne pas avoir d'affiche (suite ajoutée depuis un bandeau) : celle de la fiche sinon -->
       <img v-if="posterOf(item)" class="poster" :src="posterOf(item)" :alt="item.entry.title" />
       <div v-else class="poster no-poster" />
 
       <div class="body">
         <h2 class="title">{{ item.entry.title }}</h2>
-        <p class="line">
-          <span class="state">{{ stateLabel(item) }}</span>
-          <span v-if="confidenceLabel(item.work)" class="doubt">{{ confidenceLabel(item.work) }}</span>
-          <span v-if="item.work?.stale" class="doubt">source injoignable, infos peut-être anciennes</span>
-        </p>
+        <p class="line">{{ stateLabel(item) }}</p>
+        <div v-if="confidenceLabel(item.work) || item.work?.stale" class="badges">
+          <span v-if="confidenceLabel(item.work)" class="badge warn">{{ confidenceLabel(item.work) }}</span>
+          <span v-if="item.work?.stale" class="badge warn">source injoignable, infos peut-être anciennes</span>
+        </div>
       </div>
 
       <button class="link-like" @click="ask(item.entry.id, () => removeEntry(item.entry))">
@@ -95,36 +95,32 @@ async function removeEntry(entry) {
 
 <style scoped>
 /* Même présentation en lignes que la page En cours */
-.info {
-  color: var(--text-muted);
-}
-
 .waiting-list {
   list-style: none;
   padding: 0;
+  margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.6rem;
 }
 
 .row {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding: 0.75rem;
-  background: var(--surface);
-  border-radius: var(--radius);
+  gap: 0.8rem;
+  padding: 0.65rem;
 }
 
 .poster {
-  width: 60px;
-  aspect-ratio: 2 / 3;
+  width: 58px;
+  height: 84px;
   object-fit: cover;
+  border-radius: 8px;
   flex-shrink: 0;
 }
 
 .no-poster {
-  background: var(--disabled);
+  background: var(--surface-2);
 }
 
 .body {
@@ -133,7 +129,8 @@ async function removeEntry(entry) {
 }
 
 .title {
-  font-size: 1.4rem;
+  font-size: 1rem;
+  font-weight: 650;
   margin: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -141,29 +138,19 @@ async function removeEntry(entry) {
 }
 
 .line {
+  margin: 0.2rem 0;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.badges {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  margin: 0.25rem 0;
+  gap: 0.3rem;
 }
 
-.state {
-  color: var(--text-muted);
-}
-
-.doubt {
-  color: var(--error);
-  font-size: 0.9rem;
-}
-
-.link-like {
+.row > .link-like {
   flex-shrink: 0;
-  background: none;
-  border: none;
-  padding: 0;
-  font-weight: normal;
-  color: var(--text-muted);
-  font-size: 0.85rem;
-  text-decoration: underline dotted;
+  font-size: 0.8rem;
 }
 </style>
