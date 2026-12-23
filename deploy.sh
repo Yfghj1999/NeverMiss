@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Met en ligne la version de main poussée sur GitHub (https://nevermiss.emaigne.fr).
 # Usage (depuis la racine du dépôt, Git Bash sous Windows) : bash deploy.sh
-# Prérequis : accès SSH par clé au compte alwaysdata, et sur le serveur le fichier
-# ~/.nevermiss-deploy (ALWAYSDATA_API_KEY, ALWAYSDATA_SITE_ID), qui sert au redémarrage.
+# Prérequis : accès SSH par clé au compte alwaysdata.
 set -euo pipefail          # la moindre erreur arrête le script
 cd "$(dirname "$0")"
 
@@ -44,9 +43,9 @@ echo "==> Construction du front"
 (cd frontend && npm ci --include=dev && npm run build)
 
 echo "==> Redémarrage du site"
-source ~/.nevermiss-deploy
-curl -fsS -X POST --basic --user "$ALWAYSDATA_API_KEY account=artisan-tech:" \
-  "https://api.alwaysdata.com/v1/site/$ALWAYSDATA_SITE_ID/restart/" > /dev/null
+# le site surveille ce fichier (backend/src/restart.js) : il s'arrête dans les 5 s,
+# et alwaysdata le relance avec le nouveau code à la requête suivante
+touch ~/nevermiss/.restart
 
 echo "==> Déployé"
 EOF

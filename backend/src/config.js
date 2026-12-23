@@ -13,5 +13,8 @@ export const HOST = process.env.HOST;
 // front construit (npm run build dans frontend/), servi par le site de production
 export const DIST_DIR = path.join(import.meta.dirname, '..', '..', 'frontend', 'dist');
 
+// touché par deploy.sh : le site de production s'arrête, alwaysdata le relance (restart.js)
+export const RESTART_FILE = path.join(import.meta.dirname, '..', '..', '.restart');
+
 // Les secrets (JWT_SECRET, JWT_REFRESH_SECRET, API_READ_ACCESS_TOKEN) ne sont PAS recopiés ici :
 // ils sont lus dans process.env au moment de l'usage, car les tests les remplacent avec vi.stubEnv.

@@ -6,3 +6,4 @@ generated/
 .idea/
 coverage/
 backend/docs/index.html
+.restart

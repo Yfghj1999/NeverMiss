@@ -197,7 +197,7 @@ pour les autres adresses (`backend/src/site.js`, activé par `NODE_ENV=productio
 | `~/nevermiss/backend/database/.env` | `DATABASE_URL="file:/home/artisan-tech/data/nevermiss.db"` |
 | `~/data/nevermiss.db` | la base, hors du dépôt : aucun `git pull` ne la touche |
 | `~/data/backups/` | sauvegardes datées (chaque nuit et à chaque déploiement), les 7 derniers jours gardés |
-| `~/.nevermiss-deploy` | `ALWAYSDATA_API_KEY` et `ALWAYSDATA_SITE_ID`, pour redémarrer le site |
+| `~/nevermiss/.restart` | touché par `deploy.sh` : le site s'arrête et alwaysdata le relance avec le nouveau code |
 
 **Réglages alwaysdata** :
 

@@ -137,7 +137,7 @@
 Operational steps, no code. Each "Edouard" step is done by Edouard in the alwaysdata admin or over his own SSH, because it involves a secret.
 
 - [ ] **Step 1 (Edouard): DNS.** Check that `nslookup nevermiss.emaigne.fr` resolves to `artisan-tech.alwaysdata.net`.
-- [ ] **Step 2 (Edouard): API token.** Create one in **Profil > Gestion des tokens**. Then, over SSH, write `~/.nevermiss-deploy` (`ALWAYSDATA_API_KEY=…`, `ALWAYSDATA_SITE_ID=…`) and run `chmod 600 ~/.nevermiss-deploy`. The site id appears in the site's URL in the admin (`/site/<id>/`).
+- [ ] ~~**Step 2 (Edouard): API token.**~~ Replaced: the 2FA needed for the token does not work, so the restart goes through the watched file `~/nevermiss/.restart` (`backend/src/restart.js`). Create one in **Profil > Gestion des tokens**. Then, over SSH, write `~/.nevermiss-deploy` (`ALWAYSDATA_API_KEY=…`, `ALWAYSDATA_SITE_ID=…`) and run `chmod 600 ~/.nevermiss-deploy`. The site id appears in the site's URL in the admin (`/site/<id>/`).
 - [ ] **Step 3: Server preparation, over SSH.**
   - Run `git clone https://github.com/Yfghj1999/NeverMiss.git ~/nevermiss` and `mkdir -p ~/data/backups`.
   - Write `~/nevermiss/backend/database/.env` = `DATABASE_URL="file:/home/artisan-tech/data/nevermiss.db"`.
