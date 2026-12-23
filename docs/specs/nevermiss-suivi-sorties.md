@@ -135,6 +135,13 @@ Relecture indépendante des étapes 5 à 7 faite le 05/12 : ordre stable après 
 planning (bouton gardé), note conservée en fin d'œuvre, pas d'avertissement de saison pour une
 série terminée depuis plus de 2 ans.
 
+**En ligne depuis le 23/12/2026** sur https://nevermiss.emaigne.fr (alwaysdata, compte
+`artisan-tech`) : livrable 1 du chantier 2 (`docs/superpowers/plans/2026-12-23-mise-en-ligne.md`).
+Un seul site Node (API sous `/api` + front), base `~/data/nevermiss.db`, sauvegarde chaque nuit
+à 3 h 50 et avant chaque migration (7 jours gardés), déploiement `bash deploy.sh`, redémarrage
+par le fichier surveillé `~/nevermiss/.restart` (pas de jeton d'API alwaysdata). Mode d'emploi :
+section « Mise en ligne » du README.
+
 ### Décisions prises en route (à revoir si besoin)
 
 - « Je regarde » ajoute à l'ép. 0 sans demander où j'en suis : le rattrapage se fait sur la carte En cours (un clic de plus).

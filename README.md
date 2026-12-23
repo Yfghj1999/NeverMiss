@@ -193,7 +193,7 @@ pour les autres adresses (`backend/src/site.js`, activé par `NODE_ENV=productio
 | Chemin | Rôle |
 |---|---|
 | `~/nevermiss/` | le dépôt (clone en HTTPS, mis à jour par `git pull`) |
-| `~/nevermiss/.env` | secrets JWT, clé TMDB, `BACKUP_DIR` ; pas de `PORT` (fourni par alwaysdata) |
+| `~/nevermiss/.env` | secrets JWT, clé TMDB, `BACKUP_DIR`, `NODE_ENV=production` (la variable du formulaire alwaysdata n'était pas transmise) ; pas de `PORT` (fourni par alwaysdata) |
 | `~/nevermiss/backend/database/.env` | `DATABASE_URL="file:/home/artisan-tech/data/nevermiss.db"` |
 | `~/data/nevermiss.db` | la base, hors du dépôt : aucun `git pull` ne la touche |
 | `~/data/backups/` | sauvegardes datées (chaque nuit et à chaque déploiement), les 7 derniers jours gardés |
@@ -202,7 +202,7 @@ pour les autres adresses (`backend/src/site.js`, activé par `NODE_ENV=productio
 **Réglages alwaysdata** :
 
 - site Node.js, adresse `nevermiss.emaigne.fr`, commande
-  `node /home/artisan-tech/nevermiss/backend/src/server.js`, variable `NODE_ENV=production`, HTTPS forcé ;
+  `node /home/artisan-tech/nevermiss/backend/src/server.js`, HTTPS forcé ;
 - tâche planifiée chaque jour à 3 h 50 : `node /home/artisan-tech/nevermiss/backend/src/jobs/backup.js`.
 
 **Déployer** une nouvelle version : pousser `main`, puis depuis la racine du dépôt (Git Bash)
