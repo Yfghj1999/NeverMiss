@@ -1,7 +1,7 @@
 <script setup>
 // Page « En cours » : ce que je regarde, où j'en suis, ce qui est sorti, et « suivant » en un clic.
 // Le back calcule tout (GET /api/me/watching : progression, épisode suivant, ordre) : la page affiche.
-import { ref, onMounted, nextTick } from 'vue'
+import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import FavoriteModal from '@/components/FavoriteModal.vue'
@@ -32,6 +32,17 @@ const sequelOffer = ref(null)     // { title, sequels: [{ id, title, status, add
 
 const { confirmingId, ask } = useConfirmClick()
 
+// Mise en avant : la première œuvre qui a des épisodes à voir, choisie au chargement de la page.
+// Après un clic, elle reste en haut (même si elle est à jour) : comme pour keepOrder, un 2e clic
+// au même endroit ne doit pas tomber sur une autre œuvre. Le choix se refait au prochain chargement.
+const spotlightId = ref(null)
+const spotlight = computed(() => items.value.find((item) => item.entry.id === spotlightId.value) ?? null)
+// la mise en avant d'abord, puis les autres dans l'ordre du back : une seule boucle, un seul gabarit
+const ordered = computed(() =>
+  spotlight.value ? [spotlight.value, ...items.value.filter((item) => item !== spotlight.value)] : items.value,
+)
+const toWatch = computed(() => items.value.reduce((sum, item) => sum + Math.max(item.progress?.available ?? 0, 0), 0))
+
 function sessionExpired() {
   auth.logout()
   router.push({ name: 'auth', query: { redirect: '/en-cours' } })
@@ -55,6 +66,9 @@ async function load(keepOrder = false) {
       fresh.sort((a, b) => placeOf(a) - placeOf(b))
     }
     items.value = fresh
+    if (!keepOrder) {
+      spotlightId.value = fresh.find((item) => (item.progress?.available ?? 0) > 0)?.entry.id ?? null
+    }
   } catch (e) {
     error.value = e.message
   } finally {
@@ -250,12 +264,18 @@ async function toggleSummary({ entry }) {
 </script>
 
 <template>
-  <h1>En cours</h1>
+  <header class="head">
+    <h1>En cours</h1>
+    <p v-if="items.length" class="count">
+      {{ items.length }} œuvre{{ items.length > 1 ? 's' : '' }}<template v-if="toWatch > 0">
+        · {{ toWatch }} épisode{{ toWatch > 1 ? 's' : '' }} à voir</template>
+    </p>
+  </header>
 
   <p v-if="loading" class="info">Chargement…</p>
   <p v-if="error" class="error">{{ error }}</p>
   <!-- après la notation d'une œuvre finie : ses suites connues -->
-  <div v-if="sequelOffer" class="offer">
+  <div v-if="sequelOffer" class="card offer">
     <p>Tu as fini {{ sequelOffer.title }}. La suite existe :</p>
     <ul>
       <li v-for="sequel in sequelOffer.sequels" :key="sequel.id">
@@ -272,13 +292,20 @@ async function toggleSummary({ entry }) {
     Rien en cours. Ajoute une série depuis la <RouterLink to="/search">recherche</RouterLink>.
   </p>
 
+  <!-- Une seule boucle : la mise en avant est la 1re ligne, avec la classe .spotlight
+       (plus grande affiche, étiquette « À voir maintenant »). Même gabarit pour toutes. -->
   <ul class="watching-list">
-    <li v-for="item in items" :key="item.entry.id" class="row">
+    <li
+      v-for="item in ordered"
+      :key="item.entry.id"
+      :class="['card', 'row', { spotlight: item === spotlight, finished: item.progress?.finished }]"
+    >
       <!-- l'entrée peut ne pas avoir d'affiche (suite ajoutée depuis un bandeau) : celle de la fiche sinon -->
       <img v-if="posterOf(item)" class="poster" :src="posterOf(item)" :alt="item.entry.title" />
       <div v-else class="poster no-poster" />
 
       <div class="body">
+        <p v-if="item === spotlight" class="kicker">À voir maintenant</p>
         <h2 class="title">{{ item.entry.title }}</h2>
 
         <!-- div et pas p : un <form> ne peut pas être dans un <p> -->
@@ -299,9 +326,13 @@ async function toggleSummary({ entry }) {
             vu : {{ seenLabel(item) }}
           </button>
 
-          <span class="state">{{ stateLabel(item) }}</span>
-          <span v-if="confidenceLabel(item.work)" class="doubt">{{ confidenceLabel(item.work) }}</span>
-          <span v-if="item.work?.stale" class="doubt">source injoignable, infos peut-être anciennes</span>
+          <span :class="['state', { available: item.progress?.available > 0 }]">{{ stateLabel(item) }}</span>
+        </div>
+
+        <div v-if="item.work?.nextEpisode?.value || item.work?.stale" class="badges">
+          <span v-if="confidenceLabel(item.work)" class="badge warn">{{ confidenceLabel(item.work) }}</span>
+          <span v-else-if="item.work?.nextEpisode?.confidence === 'confirmed'" class="badge ok">confirmé</span>
+          <span v-if="item.work?.stale" class="badge warn">source injoignable, infos peut-être anciennes</span>
         </div>
 
         <button
@@ -356,37 +387,47 @@ async function toggleSummary({ entry }) {
 </template>
 
 <style scoped>
-.info {
+.head {
+  margin-bottom: 1rem;
+}
+
+.head h1 {
+  margin-bottom: 0.15rem;
+}
+
+.count {
+  margin: 0;
   color: var(--text-muted);
+  font-size: 0.9rem;
 }
 
 .watching-list {
   list-style: none;
   padding: 0;
+  margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.6rem;
 }
 
 /* Une ligne par œuvre : affiche | infos | bouton suivant */
 .row {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding: 0.75rem;
-  background: var(--surface);
-  border-radius: var(--radius);
+  gap: 0.8rem;
+  padding: 0.65rem;
 }
 
 .poster {
-  width: 60px;
-  aspect-ratio: 2 / 3;
+  width: 58px;
+  height: 84px;
   object-fit: cover;
+  border-radius: 8px;
   flex-shrink: 0;                /* l'affiche garde sa taille quand le titre est long */
 }
 
 .no-poster {
-  background: var(--disabled);
+  background: var(--surface-2);
 }
 
 .body {
@@ -395,60 +436,105 @@ async function toggleSummary({ entry }) {
 }
 
 .title {
-  font-size: 1.4rem;
+  font-size: 1rem;
+  font-weight: 650;
   margin: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+/* ---- Mise en avant : même ligne, en plus grand, avec un liseré violet ---- */
+.spotlight {
+  padding: 0.9rem;
+  margin-bottom: 0.6rem;
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, var(--surface)), var(--surface) 70%);
+}
+
+.spotlight .poster {
+  width: 82px;
+  height: 118px;
+}
+
+.spotlight .title {
+  font-size: 1.2rem;
+  white-space: normal;           /* titre en entier sur 2 lignes au besoin */
+}
+
+.kicker {
+  margin: 0 0 0.2rem;
+  color: var(--accent-soft);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Œuvre finie : liseré violet, elle attend sa note */
+.finished {
+  border-left: 3px solid var(--accent);
+}
+
 .line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
-  margin: 0.25rem 0;
+  gap: 0.3rem 0.7rem;
+  margin: 0.2rem 0;
+  font-size: 0.88rem;
 }
 
-/* « vu : ép. 4 », « ▸ Résumé », « Retirer » ont l'air de liens : on annule le style global des boutons */
+/* « vu : ép. 4 » et « ▸ Résumé » ont l'air de liens : on annule le style global des boutons */
 .seen,
-.summary-toggle,
-.link-like {
+.summary-toggle {
   background: none;
   border: none;
+  min-height: 0;
   padding: 0;
   color: var(--text);
   font-weight: normal;
+  font-size: inherit;
   text-decoration: underline dotted;
+  text-underline-offset: 3px;
 }
 
 .summary-toggle {
   color: var(--text-muted);
-  font-size: 0.9rem;
+  font-size: 0.82rem;
 }
 
 .state {
   color: var(--text-muted);
 }
 
-.doubt {
-  color: var(--error);
-  font-size: 0.9rem;
+/* « 3 dispo » : ce qui compte, en violet */
+.state.available {
+  color: var(--accent-soft);
+  font-weight: 600;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0.25rem 0;
 }
 
 .edit {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
 }
 
 .edit input {
-  width: 4.5rem;
+  width: 4rem;
 }
 
 .summary {
   margin-top: 0.4rem;
-  font-size: 0.95rem;
+  font-size: 0.88rem;
   color: var(--text-muted);
 }
 
@@ -456,7 +542,7 @@ async function toggleSummary({ entry }) {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 0.4rem;
+  gap: 0.3rem;
   flex-shrink: 0;
 }
 
@@ -464,29 +550,32 @@ async function toggleSummary({ entry }) {
   white-space: nowrap;
 }
 
-.link-like {
-  color: var(--text-muted);
-  font-size: 0.85rem;
+.buttons .link-like {
+  font-size: 0.8rem;
 }
 
 /* Bandeau de proposition de suite */
 .offer {
   margin-bottom: 1rem;
   padding: 0.75rem 1rem;
-  background: var(--surface);
-  border-left: 4px solid var(--accent);
-  border-radius: var(--radius);
+  border-left: 3px solid var(--accent);
+}
+
+.offer p {
+  margin: 0 0 0.4rem;
 }
 
 .offer ul {
   list-style: none;
   padding: 0;
+  margin: 0 0 0.4rem;
 }
 
 .offer li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.6rem;
   margin: 0.4rem 0;
 }
 </style>
