@@ -217,6 +217,20 @@ export async function saveCachedWork(source, sourceId, data) {
 
 //endregion
 
+//region Sauvegarde
+
+/**
+ * Copie complète et cohérente de la base dans un fichier, même pendant que l'app l'utilise
+ * (VACUUM INTO de SQLite). Le fichier ne doit pas exister : SQLite refuse de l'écraser.
+ * @param file chemin absolu du fichier à créer
+ * @returns {Promise<void>}
+ */
+export async function backupTo(file) {
+    await prisma.$executeRaw`VACUUM INTO ${file}`;
+}
+
+//endregion
+
 //region Fonction Bcrypt
 
 /**
