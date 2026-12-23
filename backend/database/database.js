@@ -355,6 +355,20 @@ export async function updateSettings(userId, data) {
     return prisma.user.update({ where: { id: userId }, data, select: SETTINGS });
 }
 
+/** Comptes qui reçoivent le récap du lundi */
+export async function getUsersForRecap() {
+    return prisma.user.findMany({ where: { recapEnabled: true }, orderBy: { id: 'asc' } });
+}
+
+/** Événements d'un compte depuis une date (envoyés ou non), data décodé */
+export async function getRecentEvents(userId, since) {
+    const events = await prisma.event.findMany({
+        where: { userId, createdAt: { gte: since } },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return events.map((event) => ({ ...event, data: JSON.parse(event.data) }));
+}
+
 //endregion
 
 //region Sauvegarde

@@ -7,18 +7,18 @@ import { appLink, renderMail, unsubscribeHeaders, unsubscribeUrl } from './mailL
 import { parisDay } from './surveillance.service.js';
 
 const DAY = 24 * 60 * 60 * 1000;
-const dayDiff = (fromDay, toDay) => Math.round((Date.parse(toDay) - Date.parse(fromDay)) / DAY);
+export const dayDiff = (fromDay, toDay) => Math.round((Date.parse(toDay) - Date.parse(fromDay)) / DAY);
 
 const longDay = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'short' });
 const hourMinute = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
 
 // Même mention que l'app : une date incertaine alerte quand même, mais le dit
-const CONFIDENCE = { unconfirmed: ' (date à confirmer)', conflict: " (les sources ne sont pas d'accord)" };
+export const CONFIDENCE = { unconfirmed: ' (date à confirmer)', conflict: " (les sources ne sont pas d'accord)" };
 
 // « aujourd'hui à 16 h », « demain », « hier », « le jeudi 30 déc. » — calculé le jour de l'ENVOI :
 // un mail parti en retard (échec la veille) ne dit jamais un « aujourd'hui » faux.
 // L'heure seulement pour AniList : TMDB ne donne que le jour (lu minuit UTC, l'heure serait fausse).
-function whenLabel(airsAt, source, now) {
+export function whenLabel(airsAt, source, now) {
     const days = dayDiff(parisDay(now), parisDay(airsAt));
     const day = days === 0 ? "aujourd'hui" : days === 1 ? 'demain' : days === -1 ? 'hier' : `le ${longDay.format(new Date(airsAt))}`;
     if (source !== 'anilist') return { day, past: days < 0 };
