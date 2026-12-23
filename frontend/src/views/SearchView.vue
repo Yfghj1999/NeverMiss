@@ -1,9 +1,10 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import FavoriteModal from '@/components/FavoriteModal.vue'
 import MediaCard from '@/components/MediaCard.vue'
+import { DEFAULT_FILTERS, isUpcoming, applyFilters, isDefault } from '@/searchFilters'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -17,6 +18,18 @@ const favoriteKeys = ref(new Set())
 const justAdded = ref(new Map())
 const selectedFilm = ref(null)   // œuvre affichée dans la modale (null = modale fermée)
 const modalError = ref('')       // erreur API affichée DANS la modale
+
+// ---- Filtres : appliqués aux résultats déjà reçus, gardés d'une recherche à l'autre ----
+const filters = reactive({ ...DEFAULT_FILTERS })
+const TYPE_CHIPS = [['all', 'Tout'], ['movie', 'Films'], ['tv', 'Séries'], ['anime', 'Anime']]
+
+// « Masquer mes listes » : une œuvre ajoutée à l'instant reste visible le temps de son « ✓ Ajouté ! »
+const hiddenKeys = computed(() => new Set([...favoriteKeys.value].filter((key) => !justAdded.value.has(key))))
+const shown = computed(() => applyFilters(results.value, filters, hiddenKeys.value, keyOf))
+
+function resetFilters() {
+  Object.assign(filters, DEFAULT_FILTERS)
+}
 
 function openModal(film) {
   modalError.value = ''
@@ -202,10 +215,9 @@ async function watchNotice(notice) {
 }
 
 // Série ou anime pas encore sorti (date future ou inconnue) → À suivre, sinon → En cours
+// (même règle que le filtre « À venir » : elle vit dans searchFilters.js)
 function followStatus(film) {
-  if (film.upcoming) return 'waiting'      // anime « pas encore sorti » pour AniList, quelle que soit la date
-  const today = new Date().toISOString().slice(0, 10)
-  return !film.releaseDate || film.releaseDate > today ? 'waiting' : 'watching'
+  return isUpcoming(film) ? 'waiting' : 'watching'
 }
 
 // « Je regarde » / « À suivre » : en un clic, à l'ép. 0 ; on rattrape ensuite depuis l'onglet En cours
@@ -228,14 +240,14 @@ async function addFollow(film) {
   <h1>Recherche</h1>
 
   <form class="search-bar" @submit.prevent="search">
-    <input v-model="query" placeholder="Titre d'un film ou d'une série" />
+    <input v-model="query" placeholder="Titre d'un film, d'une série ou d'un anime" aria-label="Titre" />
     <button type="submit" :disabled="loading">
       {{ loading ? 'Recherche…' : 'Rechercher' }}
     </button>
   </form>
 
   <!-- rattrapage après un ajout à Déjà vu -->
-  <div v-if="catchUp" class="catch-up">
+  <div v-if="catchUp" class="card catch-up">
     <p v-for="notice in catchUp.notices" :key="`${notice.kind}-${notice.id ?? notice.number}`">
       ⚠ Attention : {{ noticeLabel(notice) }}.
       <button v-if="!notice.result" @click="watchNotice(notice)">
@@ -243,15 +255,60 @@ async function addFollow(film) {
       </button>
       <span v-else class="info">{{ notice.result === 'added' ? '✓ dans En cours' : '✓ déjà dans tes listes' }}</span>
     </p>
-    <button class="close" @click="catchUp = null">Fermer</button>
+    <button class="link-like" @click="catchUp = null">Fermer</button>
+  </div>
+
+  <!-- Filtres : visibles dès qu'il y a des résultats ; ils trient ce qui est déjà affiché -->
+  <div v-if="results.length" class="filters" role="group" aria-label="Filtres">
+    <button
+      v-for="[value, label] in TYPE_CHIPS"
+      :key="value"
+      type="button"
+      :class="['chip', { on: filters.type === value }]"
+      :aria-pressed="filters.type === value"
+      @click="filters.type = value"
+    >
+      {{ label }}
+    </button>
+
+    <span class="sep" aria-hidden="true" />
+    <button type="button" :class="['chip', { on: filters.released }]" :aria-pressed="filters.released"
+      @click="filters.released = !filters.released">Sorti</button>
+    <button type="button" :class="['chip', { on: filters.upcoming }]" :aria-pressed="filters.upcoming"
+      @click="filters.upcoming = !filters.upcoming">À venir</button>
+
+    <template v-if="auth.isLoggedIn">
+      <span class="sep" aria-hidden="true" />
+      <button type="button" :class="['chip', { on: filters.hideListed }]" :aria-pressed="filters.hideListed"
+        @click="filters.hideListed = !filters.hideListed">Masquer mes listes</button>
+    </template>
+
+    <span class="sep" aria-hidden="true" />
+    <select v-model="filters.sort" class="chip-select" aria-label="Trier">
+      <option value="relevance">Pertinence</option>
+      <option value="rating">Note</option>
+      <option value="recent">Plus récent</option>
+    </select>
+    <label class="years">
+      de <input v-model="filters.yearFrom" type="number" min="1900" max="2100" placeholder="aaaa" aria-label="Année de début" />
+      à <input v-model="filters.yearTo" type="number" min="1900" max="2100" placeholder="aaaa" aria-label="Année de fin" />
+    </label>
   </div>
 
   <p v-if="error" class="error">{{ error }}</p>
   <p v-else-if="searched && !loading && results.length === 0" class="info">Aucun résultat</p>
+  <p v-else-if="results.length && shown.length === 0" class="info">
+    Aucun résultat avec ces filtres ·
+    <button type="button" class="link-like" @click="resetFilters">Réinitialiser les filtres</button>
+  </p>
+  <p v-else-if="!isDefault(filters) && shown.length < results.length" class="info count">
+    {{ shown.length }} résultat{{ shown.length > 1 ? 's' : '' }} sur {{ results.length }} ·
+    <button type="button" class="link-like" @click="resetFilters">Réinitialiser les filtres</button>
+  </p>
 
   <ul class="media-grid">
     <MediaCard
-      v-for="film in results"
+      v-for="film in shown"
       :key="keyOf(film)"
       :title="film.title"
       :poster="film.poster"
@@ -277,7 +334,7 @@ async function addFollow(film) {
               {{ isJustAdded(film, followStatus(film)) ? '✓ Ajouté !' : followStatus(film) === 'waiting' ? 'À suivre' : 'Je regarde' }}
             </button>
             <button
-              class="fav-button"
+              class="fav-button btn-ghost"
               :class="{ 'just-added': isJustAdded(film, 'watched') }"
               :disabled="isFavorite(film)"
               @click="openModal(film)"
@@ -299,69 +356,118 @@ async function addFollow(film) {
 </template>
 
 <style scoped>
-/* ---- Barre de recherche ---- */
+/* ---- Barre de recherche : grand champ, bouton collé à droite ---- */
 .search-bar {
   display: flex;
-  margin-bottom: 2rem;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
 }
 
 .search-bar input {
   flex: 1;                       /* le champ prend toute la place restante */
+  min-width: 0;                  /* sinon il refuse de rétrécir sur téléphone */
+  min-height: 48px;
+  font-size: 1rem;
+  border-radius: var(--radius-card);
 }
 
-.info {
+.search-bar button {
+  min-height: 48px;
+  border-radius: var(--radius-card);
+}
+
+/* ---- Filtres : pastilles qui passent à la ligne sur téléphone ---- */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+/* petit trait vertical entre deux groupes de filtres */
+.sep {
+  width: 1px;
+  height: 1.4rem;
+  margin: 0 0.15rem;
+  background: var(--border-strong);
+}
+
+/* select et années à la taille des pastilles */
+.chip-select,
+.years input {
+  min-height: 34px;
+  padding: 0.2em 0.6em;
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+
+.years {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.85rem;
   color: var(--text-muted);
+}
+
+.years input {
+  width: 6.5ch;
+  padding: 0.2em 0.4em;
+  text-align: center;
+  appearance: textfield;         /* pas de petites flèches : on tape l'année */
+}
+
+.years input::-webkit-inner-spin-button,
+.years input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.count {
+  font-size: 0.9rem;
 }
 
 /* Badge note TMDB (slot "badge" de MediaCard) */
 .rating {
   position: absolute;            /* placé par rapport à .poster de MediaCard */
-  top: 0.5rem;
-  right: 0.5rem;
-  padding: 0.15em 0.5em;
-  background: rgba(0, 0, 0, 0.75);
-  font-size: 0.85rem;
-  font-weight: 600;
+  top: 0.45rem;
+  right: 0.45rem;
+  padding: 0.1em 0.5em;
+  border-radius: 999px;
+  background: rgba(13, 14, 18, 0.8);
+  backdrop-filter: blur(4px);
+  font-size: 0.78rem;
+  font-weight: 650;
 }
 
 /* ---- Bandeau de rattrapage ---- */
 .catch-up {
-  margin-bottom: 1.5rem;
+  margin-bottom: 1rem;
   padding: 0.75rem 1rem;
-  background: var(--surface);
-  border-left: 4px solid var(--accent);
-  border-radius: var(--radius);
+  border-left: 3px solid var(--accent);
 }
 
 .catch-up p {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.6rem;
   margin: 0.4rem 0;
-}
-
-.catch-up .close {
-  background: none;
-  border: none;
-  padding: 0;
-  font-weight: normal;
-  color: var(--text-muted);
-  text-decoration: underline dotted;
 }
 
 /* ---- Boutons d'ajout (taille et position gérées par .actions dans MediaCard) ---- */
 .in-lists {
   flex: 1;
-  padding: 0.4em;
+  padding: 0.55em 0.4em;
+  border-radius: var(--radius-btn);
   text-align: center;
-  background: var(--disabled);
+  font-size: 0.82rem;
+  background: var(--surface-2);
   color: var(--text-muted);
 }
 
 .fav-button:disabled {
-  background: var(--disabled);
-  border-color: var(--disabled);
+  background: var(--surface-2);
   color: var(--text-muted);
   opacity: 1;                    /* annule le 0.5 global : ici on veut du gris franc */
   cursor: default;
@@ -372,7 +478,7 @@ async function addFollow(film) {
 .fav-button.just-added:disabled {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--accent-ink);
   animation: pop 0.3s ease-out;
 }
 
