@@ -39,7 +39,7 @@ export async function runNightly({ now = new Date(), wait = sleep, backup = runB
     for (const work of works.values()) await db.saveSnapshot(work.source, work.id, snapshotOf(work));
     await db.deleteSnapshotsExcept(followedNow.map(key));
 
-    // Passages À suivre → En cours pour tout le monde (même règle qu'à l'ouverture des listes)
+    // Passages À suivre → En cours (film : → À voir) pour tout le monde (même règle qu'à l'ouverture des listes)
     const waitingBefore = await countWaiting();
     for (const userId of await db.getUserIdsWithEntries('waiting')) await getWaiting(userId);
     const promoted = waitingBefore - (await countWaiting());
@@ -59,7 +59,7 @@ if (import.meta.main) {
     try {
         const s = await runNightly();
         const seconds = Math.round((Date.now() - start) / 1000);
-        console.log(`Nuit : ${s.works} œuvres, ${s.failed} en panne, ${s.events} événements, ${s.promoted} passages en En cours, ${s.mails.sent} mails envoyés, ${s.mails.failed} en échec (${seconds} s)`);
+        console.log(`Nuit : ${s.works} œuvres, ${s.failed} en panne, ${s.events} événements, ${s.promoted} sortis d'À suivre (vers En cours ou À voir), ${s.mails.sent} mails envoyés, ${s.mails.failed} en échec (${seconds} s)`);
         process.exit(0);
     } catch (error) {
         console.error('Nuit interrompue :', error);

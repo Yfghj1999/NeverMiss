@@ -1,6 +1,6 @@
 // Accès à l'API externe TMDB, avec un cache en mémoire de 10 minutes.
 // Renvoie { success: true, media, raw } ou { success: false, msg } si TMDB répond une erreur ;
-// raw (id → genres, langue, titre original) sert à repérer les anime en double avec AniList ;
+// raw ('type:id' → genres, langue, titre original) sert à repérer les anime en double avec AniList ;
 // une panne réseau est levée et arrive au middleware d'erreur centralisé.
 
 import { parisDay } from './parisDay.js';
@@ -38,7 +38,7 @@ export async function searchMedia(q) {
     const data = await TMDBres.json();
     const works = data.results.filter((m) => m.media_type === 'movie' || m.media_type === 'tv');
     const media = works.map(toMedia);
-    const raw = new Map(works.map((m) => [m.id, {
+    const raw = new Map(works.map((m) => [`${m.media_type}:${m.id}`, { // film et série peuvent avoir le même numéro
         genreIds: m.genre_ids ?? [],
         originalLanguage: m.original_language,
         originalTitle: m.original_title ?? m.original_name,

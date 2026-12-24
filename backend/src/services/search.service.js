@@ -26,7 +26,9 @@ export function normalizeTitle(title) {
 
 const yearOf = (date) => date?.slice(0, 4) ?? null;
 
-const isJapaneseAnimation = (info) => info.genreIds.includes(ANIMATION_GENRE) && info.originalLanguage === 'ja';
+const isJapaneseAnimation = (info) => Boolean(info) && info.genreIds.includes(ANIMATION_GENRE) && info.originalLanguage === 'ja';
+// Infos brutes TMDB d'un résultat : clé type + id (un film et une série peuvent avoir le même numéro)
+const infoOf = (tmdb, item) => tmdb.raw.get(`${item.type}:${item.id}`);
 
 // Résultats AniList de même année et même titre qu'un résultat TMDB d'animation japonaise
 function titleMatches(tmdbItem, info, anime, titles) {
@@ -37,12 +39,20 @@ function titleMatches(tmdbItem, info, anime, titles) {
         && (titles.get(a.id) ?? []).some((t) => tmdbTitles.has(normalizeTitle(t))));
 }
 
-// Copies AniList des films d'animation japonais trouvés chez TMDB
+// Copies AniList des films d'animation japonais trouvés chez TMDB : même titre ; ou, quand les
+// titres diffèrent (traduction), le SEUL film AniList d'une année qui n'a qu'un film TMDB.
+// Avec plusieurs films la même année, on ne devine pas : un film sans rapport resterait caché.
 function animeMovieCopies(tmdb, anime, titles) {
-    const movies = tmdb.media.filter((m) => m.type === 'movie' && tmdb.raw.has(m.id) && isJapaneseAnimation(tmdb.raw.get(m.id)));
-    const years = new Set(movies.map((m) => yearOf(m.releaseDate)));
-    const copies = new Set(movies.flatMap((m) => titleMatches(m, tmdb.raw.get(m.id), anime, titles)).map((a) => a.id));
-    for (const a of anime) if (a.format === 'MOVIE' && years.has(yearOf(a.releaseDate))) copies.add(a.id);
+    const movies = tmdb.media.filter((m) => m.type === 'movie' && isJapaneseAnimation(infoOf(tmdb, m)));
+    const copies = new Set(movies.flatMap((m) => titleMatches(m, infoOf(tmdb, m), anime, titles)).map((a) => a.id));
+    const countByYear = (list, dateOf) => list.reduce((counts, item) => counts.set(yearOf(dateOf(item)), (counts.get(yearOf(dateOf(item))) ?? 0) + 1), new Map());
+    const tmdbYears = countByYear(movies, (m) => m.releaseDate);
+    const aniMovies = anime.filter((a) => a.format === 'MOVIE' && !copies.has(a.id));
+    const aniYears = countByYear(aniMovies, (a) => a.releaseDate);
+    for (const a of aniMovies) {
+        const year = yearOf(a.releaseDate);
+        if (tmdbYears.get(year) === 1 && aniYears.get(year) === 1) copies.add(a.id);
+    }
     return copies;
 }
 
@@ -93,7 +103,7 @@ export async function searchAll(q, now = new Date()) {
     const animeIds = new Set(anime.map((a) => a.id));
     const kept = [];
     for (const item of tmdb.media) {
-        const info = tmdb.raw.get(item.id);
+        const info = infoOf(tmdb, item);
         if (item.type === 'tv' && anime.length > 0) {
             const linked = await findAnilistForTmdb(item.id);
             if (linked.some((id) => animeIds.has(id))) continue; // doublon sûr

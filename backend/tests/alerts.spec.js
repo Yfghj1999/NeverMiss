@@ -185,6 +185,13 @@ describe("Lignes du mail d'alertes", () => {
     expect(alertLine(event('soon', '2026-12-28T15:00:00Z', { confidence: 'unconfirmed' }), now)).toContain('(date à confirmer)')
   })
 
+  it('a film out in France today opens À voir, where it now is', () => {
+    const user = { email: 'a@example.org', unsubscribeToken: 't' }
+    const film = event('today', '2026-12-24T00:00:00.000Z', { title: 'Les Carnets' }, 'tmdb-movie')
+    expect(buildAlertMail(user, [film], now).text).toContain('/a-voir')
+    expect(buildAlertMail(user, [film, event('today', '2026-12-24T15:00:00Z')], now).text).toContain('/en-cours')
+  })
+
   it('escapes HTML in titles', () => {
     const mail = buildAlertMail(
       { email: 'a@example.org', unsubscribeToken: 't' },

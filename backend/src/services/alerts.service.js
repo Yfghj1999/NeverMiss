@@ -83,12 +83,14 @@ export function buildAlertMail(user, events, now, titles = new Map()) {
     const sections = GROUPS
         .map((title) => ({ title, lines: lines.filter((l) => groupOf(l.event, now) === title).map((l) => l.line) }))
         .filter((section) => section.lines.length > 0);
-    const hasToday = lines.some((l) => groupOf(l.event, now) === "Aujourd'hui" || groupOf(l.event, now) === 'Déjà sorti');
+    // Ce qui sort (ou est sorti) est dans En cours ; un film sorti en France, lui, est passé dans À voir
+    const out = lines.filter((l) => groupOf(l.event, now) === "Aujourd'hui" || groupOf(l.event, now) === 'Déjà sorti');
+    const target = out.length === 0 ? '/a-suivre' : out.every((l) => l.event.source === 'tmdb-movie') ? '/a-voir' : '/en-cours';
     const subject = lines.length === 1 ? `NeverMiss — ${lines[0].line}` : `NeverMiss — ${lines.length} nouveautés`;
     const { text, html } = renderMail({
-        heading: lines.length === 1 ? 'Du nouveau dans tes séries' : `${lines.length} nouveautés dans tes séries`,
+        heading: lines.length === 1 ? 'Du nouveau dans tes listes' : `${lines.length} nouveautés dans tes listes`,
         sections,
-        action: { label: 'Ouvrir NeverMiss', url: appLink(hasToday ? '/en-cours' : '/a-suivre') },
+        action: { label: 'Ouvrir NeverMiss', url: appLink(target) },
         footer: [
             { label: 'Couper ces alertes', url: unsubscribeUrl(user, 'alerts') },
             { label: 'Réglages', url: appLink('/reglages') },

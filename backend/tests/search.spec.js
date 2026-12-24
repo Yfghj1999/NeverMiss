@@ -115,6 +115,33 @@ describe('Recherche unifiée', () => {
     expect(media.map((m) => `${m.source}:${m.id}`)).toEqual(['tmdb:1566920', 'anilist:161645'])
   })
 
+  it('film AniList sans rapport, de la même année qu’un autre film TMDB : gardé', async () => {
+    const jaMovie = (id, title, original_title) => ({ id, media_type: 'movie', title, original_title, release_date: '2022-11-11', genre_ids: [16], original_language: 'ja' })
+    const aniMovie = (id, english) => ({ id, format: 'MOVIE', title: { romaji: english, english, native: null }, coverImage: { large: null }, startDate: { year: 2022, month: 6, day: 1 }, averageScore: null, description: '' })
+    stubApis({
+      tmdb: [jaMovie(501, 'Suzume', 'すずめの戸締まり'), jaMovie(502, 'One Piece Film Red', 'ONE PIECE FILM RED')],
+      anilist: [aniMovie(300, 'Un autre film'), aniMovie(301, 'Encore un autre')],
+    })
+
+    const { media } = await searchAll('films-2022')
+
+    expect(media.filter((m) => m.source === 'anilist').map((m) => m.id)).toEqual([300, 301])
+  })
+
+  it('film TMDB et série TMDB de même numéro dans une recherche : chacun garde ses infos', async () => {
+    stubApis({
+      tmdb: [
+        { id: 9, media_type: 'tv', name: 'Une série', genre_ids: [18], original_language: 'en', first_air_date: '2022-01-01' },
+        { id: 9, media_type: 'movie', title: 'Film Anime', original_title: 'アニメ映画', genre_ids: [16], original_language: 'ja', release_date: '2022-11-11' },
+      ],
+      anilist: [{ id: 400, format: 'MOVIE', title: { romaji: 'Anime Eiga', english: 'Anime Film', native: null }, coverImage: { large: null }, startDate: { year: 2022, month: 11, day: 11 }, averageScore: null, description: '' }],
+    })
+
+    const { media } = await searchAll('meme-numero')
+
+    expect(media.map((m) => `${m.source}:${m.type}:${m.id}`)).toEqual(['tmdb:tv:9', 'tmdb:movie:9'])
+  })
+
   it('chaque film connaît sa sortie au cinéma en France', async () => {
     const movie = (id, release_date) => ({ id, media_type: 'movie', title: `Film ${id}`, release_date, genre_ids: [], original_language: 'fr' })
     const frDates = {
