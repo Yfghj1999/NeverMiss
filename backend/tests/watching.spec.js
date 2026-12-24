@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import request from 'supertest'
 import meRouter from '../src/routes/entries.routes.js'
 import { computeProgress, sortWatching } from '../src/services/watching.service.js'
-import { createUser, createEntry } from '../database/database.js'
+import { createUser, createEntry, saveCachedWork } from '../database/database.js'
 import { testDatabase } from '../database/test-client.js'
 
 // Fiche fusionnée minimale (format de GET /media/:source/:id)
@@ -162,5 +162,47 @@ describe('Routes GET /me/watching et /me/waiting', () => {
     expect(stillWaiting.body.map((i) => i.entry.title)).toEqual(['Suite annoncée'])
     const row = await testDatabase.entry.findUnique({ where: { id: started.id } })
     expect(row.status).toBe('watching')
+  })
+
+  it('un film À suivre sorti au cinéma en France passe dans À voir', async () => {
+    const movie = { type: 'movie', source: 'tmdb', status: 'waiting' }
+    const out = await createEntry(userId, { ...movie, sourceId: 7, title: 'Sorti' })
+    await createEntry(userId, { ...movie, sourceId: 8, title: 'Bientôt' })
+    // fiches en cache (source à part 'tmdb-movie') : aucun appel réseau
+    const filmWork = (id, fr) => ({
+      source: 'tmdb-movie', id, title: `Film ${id}`, frReleaseDate: fr, status: 'upcoming', seasons: [], sequels: [],
+      nextEpisode: { value: { season: null, number: null, airsAt: `${fr}T00:00:00.000Z` }, confidence: 'normal' },
+      lastEpisode: { value: null },
+    })
+    await saveCachedWork('tmdb-movie', 7, filmWork(7, '2026-01-01')) // status périmé : la date fait foi
+    await saveCachedWork('tmdb-movie', 8, filmWork(8, '2099-01-01'))
+    vi.stubGlobal('fetch', vi.fn(async (url) => { throw new Error(`URL non simulée : ${url}`) }))
+    const app = express()
+    app.use(express.json())
+    app.use((req, res, next) => { req.user = { id: userId }; next() })
+    app.use('/me', meRouter)
+
+    const waiting = await request(app).get('/me/waiting')
+    const watching = await request(app).get('/me/watching')
+    const wishlist = await request(app).get('/me/entries?status=wishlist')
+
+    expect(waiting.body.map((i) => [i.entry.title, i.work.frReleaseDate])).toEqual([['Bientôt', '2099-01-01']])
+    expect(watching.body).toEqual([]) // un film n'entre jamais dans En cours
+    expect(wishlist.status).toBe(200)
+    expect(wishlist.body.map((e) => e.id)).toEqual([out.id])
+  })
+
+  it('À voir : on y ajoute ce qui est déjà sorti', async () => {
+    const app = express()
+    app.use(express.json())
+    app.use((req, res, next) => { req.user = { id: userId }; next() })
+    app.use('/me', meRouter)
+
+    const response = await request(app).post('/me/entries').send({
+      source: 'tmdb', sourceId: 27205, type: 'movie', title: 'Inception', status: 'wishlist',
+    })
+
+    expect(response.status).toBe(201)
+    expect(response.body.status).toBe('wishlist')
   })
 })

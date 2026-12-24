@@ -112,7 +112,7 @@ export async function createEntry(userId, data) {
 /**
  * Entrées d'un utilisateur, les plus récemment modifiées d'abord
  * @param userId
- * @param status facultatif : 'watching' | 'waiting' | 'watched'
+ * @param status facultatif : 'watching' | 'waiting' | 'watched' | 'wishlist'
  * @returns {Promise<*>}
  */
 export async function getEntriesByUserId(userId, status) {

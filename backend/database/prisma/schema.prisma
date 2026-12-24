@@ -27,7 +27,7 @@ model User {
 }
 
 // Une œuvre suivie par un utilisateur, dans l'une de ses listes :
-// En cours (watching), À suivre (waiting), Déjà vu (watched).
+// En cours (watching), À suivre (waiting), Déjà vu (watched), À voir (wishlist : sorti, à voir un jour).
 model Entry {
   id               Int       @id @default(autoincrement())
   userId           Int
@@ -37,7 +37,7 @@ model Entry {
   type             String    // 'movie' | 'tv' | 'anime'
   title            String
   poster           String?
-  status           String    // 'watching' | 'waiting' | 'watched'
+  status           String    // 'watching' | 'waiting' | 'watched' | 'wishlist'
   progressSeason   Int?      // séries TMDB ; null pour un anime (une saison AniList = une œuvre)
   progressEpisode  Int       @default(0)  // dernier épisode vu
   rating           Int       @default(0)  // 0 à 5, 0 = pas de note

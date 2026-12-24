@@ -3,8 +3,8 @@ import { z } from 'zod';
 // longueur max d'un commentaire (même limite que FavoriteModal.vue côté front)
 export const MAX_COMMENT = 280;
 
-// En cours, À suivre, Déjà vu
-export const STATUSES = ['watching', 'waiting', 'watched'];
+// En cours, À suivre, Déjà vu, À voir (déjà sorti, à voir un jour : la wishlist)
+export const STATUSES = ['watching', 'waiting', 'watched', 'wishlist'];
 
 const progress = {
     progressSeason: z.int().positive().nullable(),  // séries TMDB ; null pour un anime

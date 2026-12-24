@@ -1,5 +1,6 @@
 import * as db from '../../database/database.js';
-import { getWork } from './works.service.js';
+import { getWork, workSource } from './works.service.js';
+import { parisDay } from './parisDay.js';
 
 // Onglet « En cours » : pour chaque œuvre que l'utilisateur regarde, sa fiche (état des sorties)
 // et sa progression calculée (épisodes à voir, épisode suivant à marquer en un clic).
@@ -88,9 +89,8 @@ export function sortWatching(items) {
 
 // Une fiche indisponible ne doit jamais faire échouer la liste
 async function loadWork(entry) {
-    if (entry.type === 'movie') return null; // un film n'a pas d'épisodes à suivre
     try {
-        const result = await getWork(entry.source, entry.sourceId);
+        const result = await getWork(workSource(entry), entry.sourceId);
         return result.success ? result.work : null;
     } catch (err) {
         console.warn(`Fiche ${entry.source} ${entry.sourceId} indisponible : ${err.message}`);
@@ -100,7 +100,9 @@ async function loadWork(entry) {
 
 // A démarré : des épisodes sortis à voir ; ou un anime qui n'est plus « à venir » mais dont AniList
 // ne donne pas le dernier épisode (available null avec une fiche). Sans fiche : on ne bouge rien.
+// Un film : sorti au cinéma en France (jour de Paris ; la date fait foi, le statut en cache peut dater).
 function hasStarted({ entry, work, progress }) {
+    if (entry.type === 'movie') return Boolean(work?.frReleaseDate) && work.frReleaseDate <= parisDay(new Date());
     if (progress?.available > 0) return true;
     return entry.type === 'anime' && Boolean(work) && progress.available === null;
 }
@@ -116,7 +118,7 @@ async function loadItems(entries) {
 /**
  * Liste À suivre d'un utilisateur, triée par date du prochain épisode.
  * Passage automatique : une entrée qui a démarré (des épisodes sortis à voir) passe en En cours,
- * en gardant sa progression. C'est l'utilisateur qui l'avait mise à suivre : ce n'est pas un ajout.
+ * en gardant sa progression ; un film sorti au cinéma en France passe dans À voir. C'est l'utilisateur qui l'avait mise à suivre : ce n'est pas un ajout.
  * Appelée aussi par getWatching : pas de tâche de nuit tant que l'app n'est pas hébergée,
  * les listes sont mises à jour quand on les ouvre.
  * @param userId
@@ -125,7 +127,9 @@ async function loadItems(entries) {
 export async function getWaiting(userId) {
     const items = await loadItems(await db.getEntriesByUserId(userId, 'waiting'));
     const started = items.filter(hasStarted);
-    await Promise.all(started.map((item) => db.updateEntry(userId, item.entry.id, { status: 'watching' })));
+    await Promise.all(started.map((item) => db.updateEntry(userId, item.entry.id, {
+        status: item.entry.type === 'movie' ? 'wishlist' : 'watching',
+    })));
     return sortWatching(items.filter((item) => !started.includes(item)));
 }
 
