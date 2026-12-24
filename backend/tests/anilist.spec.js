@@ -106,6 +106,7 @@ describe('Service AniList', () => {
       rating: 9,
       poster: 'https://img.anili.st/frieren.jpg',
       upcoming: false, // AniList dit si l'anime est sorti : la date seule (parfois juste l'année) ne suffit pas
+      format: null,
     }])
     expect(result.titles.get(154587)).toEqual(['Sousou no Frieren'])
   })

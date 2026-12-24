@@ -51,6 +51,8 @@ describe('Recherche de médias', () => {
         releaseDate: '1999-10-15',
         rating: 8.4,
         poster: 'https://image.tmdb.org/t/p/w500/fight-club.jpg',
+        frReleaseDate: null, // la fausse réponse n'a pas de dates de sortie françaises
+        upcoming: false,     // vieux film jamais sorti en France : pas « à venir »
       },
       {
         source: 'tmdb',

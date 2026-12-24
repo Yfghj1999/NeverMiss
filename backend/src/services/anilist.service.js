@@ -130,6 +130,7 @@ query ($q: String) {
       averageScore
       description(asHtml: false)
       status
+      format
     }
   }
 }`;
@@ -155,6 +156,7 @@ const toSearchResult = (m) => ({
     poster: m.coverImage?.large ?? null,
     // la date ne suffit pas (AniList ne connaît parfois que l'année) : le statut dit si c'est sorti
     upcoming: m.status === 'NOT_YET_RELEASED',
+    format: m.format ?? null, // MOVIE : un film, que la recherche préfère prendre chez TMDB
 });
 
 export async function searchAnime(q) {
