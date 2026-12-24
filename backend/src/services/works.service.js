@@ -1,6 +1,6 @@
 import * as db from '../../database/database.js';
 import { getAnime } from './anilist.service.js';
-import { getTvShow } from './tmdb.service.js';
+import { getTvShow, getMovie } from './tmdb.service.js';
 import { getShowByImdb } from './tvmaze.service.js';
 import { findTmdbForAnilist, findAnilistForTmdb } from './mapping.service.js';
 import { mergeShow } from './merge.service.js';
@@ -8,6 +8,7 @@ import { mergeShow } from './merge.service.js';
 // Fiche d'une œuvre vérifiée sur deux sources :
 //   anime (source 'anilist') : référence AniList, vérification TMDB (via la liste de correspondance)
 //   série (source 'tmdb')    : référence TMDB, vérification TVmaze (via l'id IMDb)
+//   film (source 'tmdb-movie') : TMDB seul (personne d'autre ne donne la date de sortie en France)
 // Renvoie { success: true, work } ou { success: false, reason: 'not_found' | 'upstream', msg }.
 //
 // Cache en base de 6 h (limite AniList : 30 requêtes/min). Si la référence ne répond pas,
@@ -48,6 +49,22 @@ async function buildSeries(tmdbId) {
     return { success: true, work };
 }
 
+/**
+ * Source de la fiche d'une entrée : un film TMDB est rangé à part ('tmdb-movie'), car TMDB
+ * numérote films et séries séparément (le film 220542 n'est pas la série 220542).
+ * @param entry { source, type }
+ * @returns {'anilist'|'tmdb'|'tmdb-movie'}
+ */
+export function workSource({ source, type }) {
+    return type === 'movie' ? 'tmdb-movie' : source;
+}
+
+const build = (source, id, anilistRef) => {
+    if (source === 'anilist') return buildAnime(id, anilistRef);
+    if (source === 'tmdb-movie') return getMovie(id);
+    return buildSeries(id);
+};
+
 export async function getWork(source, id) {
     const cached = await db.getCachedWork(source, id);
     if (cached && Date.now() - cached.fetchedAt.getTime() < CACHE_TTL) {
@@ -56,7 +73,7 @@ export async function getWork(source, id) {
 
     let result;
     try {
-        result = source === 'anilist' ? await buildAnime(id) : await buildSeries(id);
+        result = await build(source, id);
     } catch (err) {
         if (!cached) throw err; // panne réseau sans copie : le middleware d'erreur répond 500
         console.warn(`Source injoignable, fiche en cache renvoyée : ${err.message}`);
@@ -77,14 +94,14 @@ export async function getWork(source, id) {
  * Vérification de nuit : fiche reconstruite en ignorant le cache, puis mise en cache.
  * Ne lève jamais : une panne (réseau ou source) est renvoyée comme un échec, pour que la nuit
  * continue avec les autres œuvres.
- * @param source 'anilist' | 'tmdb'
+ * @param source 'anilist' | 'tmdb' | 'tmdb-movie'
  * @param id
  * @param anilistRef résultat de getAnimeBatch pour cet anime (évite un appel AniList de plus)
  * @returns {Promise<{success: true, work} | {success: false, reason: string, msg: string}>}
  */
 export async function refreshWork(source, id, { anilistRef } = {}) {
     try {
-        const result = source === 'anilist' ? await buildAnime(id, anilistRef) : await buildSeries(id);
+        const result = await build(source, id, anilistRef);
         if (result.success) await db.saveCachedWork(source, id, result.work);
         return result;
     } catch (err) {

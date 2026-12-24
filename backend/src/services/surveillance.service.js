@@ -1,6 +1,7 @@
 import * as db from '../../database/database.js';
 import { getAnimeBatch, BATCH_SIZE } from './anilist.service.js';
 import { refreshWork } from './works.service.js';
+import { parisDay } from './parisDay.js';
 
 // Vérification de nuit : ce qui a changé depuis la veille, pour chaque utilisateur.
 // detectEvents est pure (ni réseau, ni base) : facile à tester ; applyEvents enregistre et agit.
@@ -13,16 +14,7 @@ import { refreshWork } from './works.service.js';
 // Les jours sont comptés à l'heure de Paris.
 
 const DAY = 24 * 60 * 60 * 1000;
-const parisFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }); // en-CA → AAAA-MM-JJ
-
-/**
- * Jour à Paris d'une date
- * @param date Date ou chaîne ISO
- * @returns {string} 'AAAA-MM-JJ'
- */
-export function parisDay(date) {
-    return parisFormat.format(new Date(date));
-}
+export { parisDay }; // nightly.js le prend ici
 
 const daysBetween = (fromDay, toDay) => (Date.parse(toDay) - Date.parse(fromDay)) / DAY;
 

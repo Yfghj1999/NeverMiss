@@ -13,7 +13,11 @@ La femme d'Edouard veut être prévenue de la sortie en France de « Les Carnets
   - sur la carte d'un film pas encore sorti en France : bouton **« À suivre »** à côté de « + Déjà vu » ;
   - dans À suivre : « En France : pas encore de date » ou « au cinéma le jeudi 18 mars » ;
   - la nuit : mail quand la date française est **fixée**, à **J-7**, le **jour J** (mêmes règles que les saisons) ;
-  - le jour de la sortie, le film passe dans **En cours** avec **« Vu — noter »** → Déjà vu avec la note (comme la fin d'une série).
+  - le jour de la sortie, le film passe dans **À voir** (voir plus bas) avec **« Vu — noter »** → Déjà vu avec la note.
+- **[Edouard]** Une 4e liste **« À voir »** (la wishlist, statut `wishlist`) : ce qui est déjà sorti et que je veux voir un jour. Bouton « À voir » sur chaque résultat sorti de la recherche.
+  - film : « Vu — noter » → Déjà vu ;
+  - série ou anime : « Je commence » → En cours, à l'épisode 0 ;
+  - la nuit ne surveille rien dans À voir (ce qui y est est déjà sorti).
 - La recherche connaît la date française de chaque film (un appel TMDB par film, en cache 24 h) : le bouton « À suivre » et le filtre « À venir » parlent de la France. Film sans date française : « à venir » s'il est sorti (ailleurs) il y a moins de 2 ans, sinon considéré comme sorti (pas de bouton « À suivre » sur un vieux film jamais sorti chez nous).
 - **Une seule source** pour la date française (TMDB) : aucune autre source gratuite ne la donne. Confiance « normale », pas de mention.
 - TMDB numérote films et séries séparément (un film et une série peuvent avoir le même numéro) : la fiche d'un film est rangée sous la source interne **`tmdb-movie`** (cache, photo de la nuit). L'entrée de liste garde `source: 'tmdb'`, `type: 'movie'`.
@@ -21,7 +25,7 @@ La femme d'Edouard veut être prévenue de la sortie en France de « Les Carnets
 
 ## Non-objectifs
 
-- Streaming, DVD, autres pays ; films d'une saga (`/collection`) ; film dans le récap du lundi.
+- Streaming, DVD, autres pays ; films d'une saga (`/collection`) ; film et À voir dans le récap du lundi ; un film n'entre jamais dans En cours.
 
 ## Laissé à l'implémenteur
 

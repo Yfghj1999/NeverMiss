@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getWork } from '../src/services/works.service.js'
+import { getWork, workSource } from '../src/services/works.service.js'
 import { saveCachedWork } from '../database/database.js'
 import { testDatabase } from '../database/test-client.js'
 
@@ -50,7 +50,8 @@ function stubApis(overrides = {}) {
     ...overrides,
   }
   const fetchMock = vi.fn(async (url) => {
-    const key = Object.keys(routes).find((k) => url.includes(k))
+    // la clé la plus précise gagne ('api.themoviedb.org/3/movie' avant 'api.themoviedb.org')
+    const key = Object.keys(routes).sort((a, b) => b.length - a.length).find((k) => url.includes(k))
     if (!key) throw new Error(`URL non simulée : ${url}`)
     return routes[key]()
   })
@@ -101,6 +102,24 @@ describe('Fiche œuvre vérifiée', () => {
     expect(result.work.checkedWith).toEqual({ source: 'tvmaze', id: 12345, match: 'high' })
     expect(result.work.lastEpisode.confidence).toBe('confirmed')
     expect(result.work.anilistIds).toBeUndefined() // pas un anime
+  })
+
+  it('film et série TMDB de même numéro : deux fiches distinctes', async () => {
+    const fetchMock = stubApis({
+      'api.themoviedb.org/3/movie': () => reply({
+        id: 220542, title: 'Un film', poster_path: null, release_date: '2027-01-01',
+        release_dates: { results: [{ iso_3166_1: 'FR', release_dates: [{ release_date: '2027-02-18T00:00:00.000Z', type: 3 }] }] },
+      }),
+    })
+
+    const movie = await getWork(workSource({ source: 'tmdb', type: 'movie' }), 220542)
+    const series = await getWork(workSource({ source: 'tmdb', type: 'tv' }), 220542)
+    const movieAgain = await getWork('tmdb-movie', 220542)
+
+    expect(movie.work).toMatchObject({ source: 'tmdb-movie', title: 'Un film', frReleaseDate: '2027-02-18' })
+    expect(series.work.title).toBe('Les Carnets de l’apothicaire')
+    expect(movieAgain.work.title).toBe('Un film')
+    expect(callsTo(fetchMock, '/movie/')).toBe(1) // le 3e appel vient du cache
   })
 
   it('deuxième appel servi par le cache', async () => {

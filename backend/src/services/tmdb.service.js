@@ -3,6 +3,8 @@
 // raw (id → genres, langue, titre original) sert à repérer les anime en double avec AniList ;
 // une panne réseau est levée et arrive au middleware d'erreur centralisé.
 
+import { parisDay } from './parisDay.js';
+
 // cache en RAM
 const cache = new Map();
 const TTL = 10 * 60 * 1000; // 10m * 60s * 1000ms
@@ -118,4 +120,88 @@ export async function getEpisode(tmdbId, season, number, language) {
     const e = await res.json();
     // TMDB renvoie '' quand l'épisode n'a pas de résumé dans cette langue
     return { success: true, episode: { title: e.name || null, overview: e.overview || null } };
+}
+
+// ── Fiche d'un film TMDB, au format des fiches de séries ──
+// Ce qui compte : la sortie au CINÉMA en France (choix d'Edouard, 24/12). Elle tient lieu de
+// « prochain épisode » : la surveillance de nuit et les mails la traitent comme une date d'épisode.
+
+const THEATRICAL = new Set([2, 3]); // 2 = sortie limitée, 3 = sortie en salles
+
+/**
+ * Date de sortie au cinéma en France : la plus ancienne des sorties FR de type 2 ou 3
+ * @param releaseDates champ release_dates de TMDB ({ results: [{ iso_3166_1, release_dates }] })
+ * @returns {string|null} 'AAAA-MM-JJ'
+ */
+export function frenchReleaseDate(releaseDates) {
+    const fr = releaseDates?.results?.find((c) => c.iso_3166_1 === 'FR');
+    const days = (fr?.release_dates ?? [])
+        .filter((d) => THEATRICAL.has(d.type) && d.release_date)
+        .map((d) => d.release_date.slice(0, 10))
+        .sort();
+    return days[0] ?? null;
+}
+
+const tmdbGet = (path, params) => fetch(`https://api.themoviedb.org/3${path}?${new URLSearchParams(params)}`, {
+    headers: {Authorization: `Bearer ${process.env.API_READ_ACCESS_TOKEN}`},
+    signal: AbortSignal.timeout(TIMEOUT),
+});
+
+/**
+ * Fiche d'un film. Source interne 'tmdb-movie' : TMDB numérote films et séries séparément,
+ * un film et une série peuvent avoir le même numéro (cache, photos de la nuit, événements).
+ * @param tmdbId
+ * @param now pour dire si le film est déjà sorti en France
+ * @returns {Promise<{success: true, work} | {success: false, reason: 'not_found'|'upstream', msg}>}
+ */
+export async function getMovie(tmdbId, now = new Date()) {
+    const res = await tmdbGet(`/movie/${tmdbId}`, { language: 'fr-FR', append_to_response: 'release_dates' });
+    if (res.status === 404) return { success: false, reason: 'not_found', msg: 'film TMDB introuvable' };
+    if (!res.ok) return { success: false, reason: 'upstream', msg: `TMDB a répondu ${res.status}` };
+    const m = await res.json();
+    const fr = frenchReleaseDate(m.release_dates);
+    rememberFrDate(m.id, fr);
+    return {
+        success: true,
+        work: {
+            source: 'tmdb-movie',
+            id: m.id,
+            title: m.title,
+            poster: m.poster_path ? IMG_BASE + m.poster_path : null,
+            status: fr && fr <= parisDay(now) ? 'released' : 'upcoming',
+            frReleaseDate: fr,
+            releaseDate: m.release_date || null, // première sortie dans le monde
+            nextEpisode: { value: fr ? { season: null, number: null, airsAt: toIsoDate(fr) } : null, confidence: 'normal' },
+            lastEpisode: { value: null },
+            seasons: [],
+            sequels: [],
+        },
+    };
+}
+
+// Date française des films de la recherche : un appel par film, gardé 24 h en mémoire
+const frCache = new Map();
+const FR_TTL = 24 * 60 * 60 * 1000;
+function rememberFrDate(id, fr) {
+    if (frCache.size >= 2000) frCache.delete(frCache.keys().next().value);
+    frCache.set(id, { fr, time: Date.now() });
+}
+
+/**
+ * @param tmdbId
+ * @returns {Promise<string|null|undefined>} 'AAAA-MM-JJ', null si pas de sortie cinéma en France,
+ *   undefined si TMDB n'a pas répondu (on ne sait pas)
+ */
+export async function getFrReleaseDate(tmdbId) {
+    const hit = frCache.get(tmdbId);
+    if (hit && Date.now() - hit.time < FR_TTL) return hit.fr;
+    try {
+        const res = await tmdbGet(`/movie/${tmdbId}/release_dates`, {});
+        if (!res.ok) return undefined;
+        const fr = frenchReleaseDate(await res.json());
+        rememberFrDate(tmdbId, fr);
+        return fr;
+    } catch {
+        return undefined;
+    }
 }
