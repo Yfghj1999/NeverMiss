@@ -1,6 +1,6 @@
 /* ==========================================================
    NeverMiss — styles globaux (chargés une fois dans main.js)
-   Style « sombre épuré » : noir profond, gris doux, un seul accent violet.
+   Look « Affiche » (24/12) : noir de salle de cinéma, grandes affiches, un seul accent abricot.
    Ici : les couleurs, les éléments de base et les classes partagées
    (.card, .chip, .badge, boutons). Chaque page garde dans son <style scoped>
    uniquement sa mise en page.
@@ -8,39 +8,41 @@
 
 /* ---------- 1. Variables ----------
    Chaque couleur est définie UNE fois ici ; partout ailleurs on écrit var(--nom).
-   Contrastes vérifiés sur --bg : texte 16:1, texte secondaire 7:1, accent 6:1. */
+   Contrastes vérifiés sur --bg : texte 17:1, texte secondaire 7:1, accent 11:1. */
 :root {
-  /* Fonds, du plus sombre au plus clair */
-  --bg: #0d0e12;              /* fond des pages */
-  --surface: #15171d;         /* cartes, champs */
-  --surface-2: #1c1e25;       /* un cran au-dessus : onglet actif, survol */
-  --border: #22252e;          /* bordure des cartes */
-  --border-strong: #2a2d37;   /* bordure des champs et pastilles */
+  /* Fonds, du plus sombre au plus clair (noir légèrement chaud, comme une salle de cinéma) */
+  --bg: #0b0b0d;              /* fond des pages */
+  --surface: #151518;         /* cartes, champs */
+  --surface-2: #1e1e23;       /* un cran au-dessus : onglet actif, survol */
+  --border: #232329;          /* bordure des cartes */
+  --border-strong: #303037;   /* bordure des champs et pastilles */
 
   /* Texte */
-  --text: #eceef3;
-  --text-muted: #9aa0ad;      /* infos secondaires : année, type, état */
-  --text-faint: #646a79;      /* éléments éteints (étoiles vides) : contraste 3:1, visibles sans briller */
+  --text: #f4f1ec;            /* blanc chaud */
+  --text-muted: #a39e95;      /* infos secondaires : année, type, état (7:1) */
+  --text-faint: #6b6760;      /* éléments éteints (étoiles vides, barre à jour) : 3:1 */
 
-  /* Accent (le seul) */
-  --accent: #8b7cff;          /* fond des boutons principaux */
-  --accent-hover: #a194ff;
-  --accent-ink: #0d0e12;      /* texte posé sur l'accent */
-  --accent-soft: #b9b0ff;     /* petit texte accentué (étiquettes, liens) */
+  /* Accent (le seul) : abricot */
+  --accent: #ffb38a;          /* fond des boutons principaux, ce qui reste à voir */
+  --accent-hover: #ffc7a8;
+  --accent-ink: #0b0b0d;      /* texte posé sur l'accent */
+  --accent-soft: #ffb38a;     /* petit texte accentué (étiquettes, liens) : 11:1 sur le fond */
 
   /* Confiance d'une info (spec §5) */
   --ok-bg: rgba(80, 200, 140, 0.14);
   --ok: #5fd49b;              /* confirmé */
-  --warn-bg: rgba(255, 190, 80, 0.14);
-  --warn: #f5bf5a;            /* à confirmer, en désaccord, source injoignable */
+  --warn-bg: rgba(255, 210, 90, 0.14);
+  --warn: #f5cf5a;            /* à confirmer, en désaccord, source injoignable */
   --error: #ff8a8a;
 
-  /* Police système : aucun téléchargement, nette sur tous les écrans */
+  /* Texte courant : police système (rien à télécharger). Titres : Archivo étroite, embarquée
+     dans l'app (main.js), en capitales façon affiche de cinéma */
   --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Archivo Variable', 'Arial Narrow', system-ui, sans-serif;
 
-  /* Arrondis */
-  --radius-card: 14px;
-  --radius-btn: 10px;
+  /* Arrondis : plus nets qu'avant, comme une affiche */
+  --radius-card: 8px;
+  --radius-btn: 6px;
 }
 
 /* ---------- 2. Base ---------- */
@@ -71,13 +73,22 @@ img {
 h1,
 h2,
 h3 {
+  font-family: var(--font-display);
   font-weight: 700;
-  letter-spacing: -0.02em;    /* titres un peu resserrés : plus « app » que « site » */
+  letter-spacing: -0.01em;
   line-height: 1.2;
   margin: 0 0 0.4em;
 }
 
-h1 { font-size: 1.6rem; }
+/* Titre de page : capitales étroites et grasses, comme le titre d'une affiche */
+h1 {
+  font-size: 2.1rem;
+  font-weight: 800;
+  font-stretch: 75%;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
 h2 { font-size: 1.15rem; }
 h3 { font-size: 1rem; }
 
@@ -100,7 +111,7 @@ select {
   color: inherit;
 }
 
-/* Bouton principal : accent violet, assez haut pour le pouce (≥ 40 px) */
+/* Bouton principal : accent abricot, assez haut pour le pouce (≥ 40 px) */
 button {
   background: var(--accent);
   color: var(--accent-ink);
@@ -169,7 +180,7 @@ textarea:focus-visible,
 select:focus-visible {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(139, 124, 255, 0.25);
+  box-shadow: 0 0 0 3px rgba(255, 179, 138, 0.25);
 }
 
 /* Contour visible quand on navigue au clavier (Tab) : indispensable à l'accessibilité */
@@ -193,7 +204,7 @@ select:focus-visible {
   align-items: center;
   gap: 0.3em;
   background: transparent;
-  color: #c3c7d1;
+  color: #cfc9bf;
   border: 1px solid var(--border-strong);
   border-radius: 999px;
   min-height: 40px;              /* assez haut pour le pouce, comme les boutons */
@@ -221,7 +232,7 @@ select:focus-visible {
   font-size: 0.72rem;
   font-weight: 600;
   background: var(--surface-2);
-  color: #c3c7d1;
+  color: #cfc9bf;
   white-space: nowrap;
 }
 
@@ -251,18 +262,44 @@ select:focus-visible {
   content: '⚠ ';
 }
 
-/* Grille d'affiches (recherche, Déjà vu) : 2 colonnes sur téléphone, plus sur grand écran */
+/* Grille d'affiches (recherche, listes) : 3 colonnes sur téléphone, plus sur grand écran */
 .media-grid {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem 0.6rem;
+}
+
+/* Recherche : 2 colonnes sur téléphone, il y a jusqu'à 3 boutons sous chaque affiche */
+.media-grid.wide {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
 }
 
+/* Barre d'avancement : abricot s'il reste à voir, grise à jour (.done) */
+.progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.progress.done > span {
+  background: var(--text-faint);
+}
+
 @media (min-width: 600px) {
-  .media-grid {
+  .media-grid,
+  .media-grid.wide {
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 1.25rem;
   }

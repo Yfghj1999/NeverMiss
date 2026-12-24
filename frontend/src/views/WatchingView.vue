@@ -1,6 +1,8 @@
 <script setup>
 // Page « En cours » : ce que je regarde, où j'en suis, ce qui est sorti, et « suivant » en un clic.
 // Le back calcule tout (GET /api/me/watching : progression, épisode suivant, ordre) : la page affiche.
+// Look « Affiche » : l'épisode à voir maintenant en grand en haut, le reste en grille d'affiches ;
+// un clic sur une affiche ouvre un panneau avec le reste (rattrapage, résumé, retirer).
 import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -32,6 +34,28 @@ const sequelOffer = ref(null)     // { title, sequels: [{ id, title, status, add
 
 const { confirmingId, ask } = useConfirmClick()
 
+// Panneau du bas (un clic sur une affiche) : retrouvé par son id, car la liste est rechargée
+// après chaque enregistrement (les objets changent, l'id reste)
+const sheet = ref(null)
+const sheetId = ref(null)
+const sheetItem = computed(() => items.value.find((item) => item.entry.id === sheetId.value) ?? null)
+
+async function openSheet(item) {
+  sheetId.value = item.entry.id
+  editingId.value = null
+  await nextTick()
+  sheet.value?.showModal()
+}
+
+function closeSheet() {
+  sheet.value?.close()
+}
+
+// clic sur le fond assombri (le <dialog> lui-même, pas son contenu) = fermer
+function onSheetClick(event) {
+  if (event.target === sheet.value) closeSheet()
+}
+
 // Mise en avant : la première œuvre qui a des épisodes à voir, choisie au chargement de la page.
 // Après un clic, elle garde sa place en haut (comme pour keepOrder, un 2e clic au même endroit ne doit
 // pas tomber sur une autre œuvre), mais une fois à jour elle redevient une ligne normale :
@@ -40,9 +64,8 @@ const spotlightId = ref(null)
 const pinned = computed(() => items.value.find((item) => item.entry.id === spotlightId.value) ?? null)
 const spotlight = computed(() => ((pinned.value?.progress?.available ?? 0) > 0 ? pinned.value : null))
 // l'œuvre choisie d'abord, puis les autres dans l'ordre du back : une seule boucle, un seul gabarit
-const ordered = computed(() =>
-  pinned.value ? [pinned.value, ...items.value.filter((item) => item !== pinned.value)] : items.value,
-)
+// la grille : tout sauf l'œuvre en grand (elle garde sa place en haut tant qu'elle a à voir)
+const rest = computed(() => items.value.filter((item) => item !== spotlight.value))
 const toWatch = computed(() => items.value.reduce((sum, item) => sum + Math.max(item.progress?.available ?? 0, 0), 0))
 
 function sessionExpired() {
@@ -101,6 +124,30 @@ function stateLabel({ entry, work, progress }) {
   return next ? `à jour · ${next}` : 'à jour'
 }
 
+// Sous une affiche : court (« 3 dispo », « à jour · ven. 16 janv. »), le détail est dans le panneau
+const shortDate = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })
+function tileState({ work, progress }) {
+  if (!work) return 'infos indisponibles'
+  if (progress.finished) return 'terminé'
+  if (progress.available > 0) return `${progress.available} dispo`
+  const airsAt = work.nextEpisode?.value?.airsAt
+  return airsAt ? `à jour · ${shortDate.format(new Date(airsAt))}` : 'à jour'
+}
+
+// Barre d'avancement : seulement si on connaît le nombre d'épisodes (anime : de l'œuvre ;
+// série : de la saison en cours). Sans total, pas de barre plutôt qu'une barre fausse.
+function progressOf({ entry, work, progress }) {
+  const total = entry.type === 'anime'
+    ? work?.episodes
+    : work?.seasons?.find((season) => season.number === (entry.progressSeason ?? 1))?.episodes
+  if (!total) return null
+  return {
+    width: `${Math.min(100, (entry.progressEpisode / total) * 100)}%`,
+    done: !((progress?.available ?? 0) > 0),          // grise quand il n'y a rien à voir
+    label: `${entry.progressEpisode} / ${total}`,
+  }
+}
+
 // « ✓ ép. N » : s'il reste un épisode et qu'il est sorti (ou qu'on ne sait pas)
 function canMarkNext({ progress }) {
   return Boolean(progress?.next) && (progress.available === null || progress.available > 0)
@@ -146,7 +193,7 @@ async function startEdit({ entry }) {
   editSeason.value = entry.progressSeason ?? 1
   editEpisode.value = entry.progressEpisode
   await nextTick()
-  editInput.value?.[0]?.focus()      // ref dans un v-for : Vue donne un tableau
+  editInput.value?.focus()
 }
 
 function saveEdit({ entry }) {
@@ -165,6 +212,7 @@ function saveEdit({ entry }) {
 const SEQUEL_STATUS = { NOT_YET_RELEASED: 'annoncée', RELEASING: 'en diffusion', FINISHED: 'sortie' }
 
 function openRating(item) {
+  closeSheet()
   modalError.value = ''
   rating.value = item
 }
@@ -237,6 +285,7 @@ async function removeEntry(entry) {
       error.value = `Erreur ${res.status}`
       return
     }
+    closeSheet()
     items.value = items.value.filter((i) => i.entry.id !== entry.id)
   } catch (e) {
     error.value = e.message
@@ -282,9 +331,9 @@ async function toggleSummary({ entry }) {
     <ul>
       <li v-for="sequel in sequelOffer.sequels" :key="sequel.id">
         {{ sequel.title }}
-        <span v-if="SEQUEL_STATUS[sequel.status]" class="state">({{ SEQUEL_STATUS[sequel.status] }})</span>
+        <span v-if="SEQUEL_STATUS[sequel.status]" class="muted">({{ SEQUEL_STATUS[sequel.status] }})</span>
         <button v-if="!sequel.result" @click="addSequel(sequel)">À suivre</button>
-        <span v-else class="state">{{ sequel.result === 'added' ? '✓ dans À suivre' : '✓ déjà dans tes listes' }}</span>
+        <span v-else class="muted">{{ sequel.result === 'added' ? '✓ dans À suivre' : '✓ déjà dans tes listes' }}</span>
       </li>
     </ul>
     <button class="link-like" @click="sequelOffer = null">Fermer</button>
@@ -294,87 +343,114 @@ async function toggleSummary({ entry }) {
     Rien en cours. Ajoute une série depuis la <RouterLink to="/search">recherche</RouterLink>.
   </p>
 
-  <!-- Une seule boucle : la mise en avant est la 1re ligne, avec la classe .spotlight
-       (plus grande affiche, étiquette « À voir maintenant »). Même gabarit pour toutes. -->
-  <ul class="watching-list">
-    <li
-      v-for="item in ordered"
-      :key="item.entry.id"
-      :class="['card', 'row', { spotlight: item === spotlight, finished: item.progress?.finished }]"
-    >
-      <!-- l'entrée peut ne pas avoir d'affiche (suite ajoutée depuis un bandeau) : celle de la fiche sinon -->
-      <img v-if="posterOf(item)" class="poster" :src="posterOf(item)" :alt="item.entry.title" />
-      <div v-else class="poster no-poster" />
-
-      <div class="body">
-        <p v-if="item === spotlight" class="kicker">À voir maintenant</p>
-        <h2 class="title">{{ item.entry.title }}</h2>
-
-        <!-- div et pas p : un <form> ne peut pas être dans un <p> -->
-        <div class="line">
-          <!-- rattrapage : un clic sur « vu : … » permet de taper le numéro -->
-          <!-- Échap (depuis n'importe quel champ) ou « Annuler » referme sans rien changer -->
-          <form v-if="editingId === item.entry.id" class="edit" @submit.prevent="saveEdit(item)"
-            @keydown.esc="editingId = null">
-            vu :
-            <template v-if="item.entry.type === 'tv'">
-              S <input v-model="editSeason" type="number" min="1" aria-label="Saison" />
-            </template>
-            ép. <input ref="editInput" v-model="editEpisode" type="number" min="0" aria-label="Épisode" />
-            <button type="submit">OK</button>
-            <button type="button" class="link-like" @click="editingId = null">Annuler</button>
-          </form>
-          <button v-else-if="item.progress" class="seen" title="Changer où j’en suis" @click="startEdit(item)">
-            vu : {{ seenLabel(item) }}
-          </button>
-
-          <span :class="['state', { available: item.progress?.available > 0 }]">{{ stateLabel(item) }}</span>
+  <!-- L'épisode à voir maintenant, en grand, sur son affiche floutée -->
+  <section v-if="spotlight" class="hero" aria-label="À voir maintenant">
+    <img v-if="posterOf(spotlight)" class="hero-bg" :src="posterOf(spotlight)" alt="" aria-hidden="true" />
+    <div class="hero-body">
+      <img v-if="posterOf(spotlight)" class="hero-poster" :src="posterOf(spotlight)" :alt="spotlight.entry.title" />
+      <div class="hero-text">
+        <p class="kicker">À voir maintenant</p>
+        <h2 class="hero-title">{{ spotlight.entry.title }}</h2>
+        <p class="hero-line">{{ stateLabel(spotlight) }}</p>
+        <div v-if="progressOf(spotlight)" class="hero-progress">
+          <div class="progress"><span :style="{ width: progressOf(spotlight).width }" /></div>
+          <span>{{ progressOf(spotlight).label }}</span>
         </div>
+      </div>
+    </div>
+    <div class="hero-actions">
+      <button
+        v-if="canMarkNext(spotlight)"
+        class="hero-next"
+        :disabled="busyId === spotlight.entry.id"
+        @click="markNext(spotlight)"
+      >
+        ✓ Vu l’{{ episodeLabel(spotlight.progress.next.season, spotlight.progress.next.number) }}
+      </button>
+      <button class="btn-ghost hero-more" @click="openSheet(spotlight)">Plus</button>
+    </div>
+  </section>
 
-        <div v-if="item.work?.nextEpisode?.value || item.work?.stale" class="badges">
-          <span v-if="confidenceLabel(item.work)" class="badge warn">{{ confidenceLabel(item.work) }}</span>
-          <span v-else-if="item.work?.nextEpisode?.confidence === 'confirmed'" class="badge ok">confirmé</span>
-          <span v-if="item.work?.stale" class="badge warn">source injoignable, infos peut-être anciennes</span>
-        </div>
+  <!-- Le reste : une affiche par œuvre, « ✓ ép. N » dessous en un clic -->
+  <ul v-if="rest.length" class="media-grid">
+    <li v-for="item in rest" :key="item.entry.id" :class="['tile', { finished: item.progress?.finished }]">
+      <button class="poster" :aria-label="`${item.entry.title} : où j’en suis, résumé, retirer`" @click="openSheet(item)">
+        <img v-if="posterOf(item)" :src="posterOf(item)" alt="" loading="lazy" />
+        <span v-else class="no-poster">{{ item.entry.title }}</span>
+        <span v-if="item.progress?.available > 0" class="dispo">{{ item.progress.available }}</span>
+      </button>
+      <h3 class="title" :title="item.entry.title">{{ item.entry.title }}</h3>
+      <div v-if="progressOf(item)" :class="['progress', { done: progressOf(item).done }]">
+        <span :style="{ width: progressOf(item).width }" />
+      </div>
+      <p :class="['state', { available: item.progress?.available > 0 }]">{{ tileState(item) }}</p>
+      <button v-if="item.progress?.finished" class="next" @click="openRating(item)">Noter</button>
+      <button
+        v-else-if="canMarkNext(item)"
+        class="next"
+        :disabled="busyId === item.entry.id"
+        @click="markNext(item)"
+      >
+        ✓ {{ episodeLabel(item.progress.next.season, item.progress.next.number) }}
+      </button>
+    </li>
+  </ul>
 
-        <button
-          v-if="item.entry.progressEpisode > 0"
-          class="summary-toggle"
-          @click="toggleSummary(item)"
-        >
-          {{ openSummaries.has(item.entry.id) ? '▾' : '▸' }} Résumé —
-          {{ episodeLabel(item.entry.type === 'tv' ? item.entry.progressSeason ?? 1 : null, item.entry.progressEpisode) }}
+  <!-- Panneau du bas : tout ce qui n'est pas « suivant » -->
+  <dialog ref="sheet" class="sheet" @click="onSheetClick" @close="sheetId = null">
+    <div v-if="sheetItem" class="sheet-body">
+      <div class="sheet-head">
+        <h2>{{ sheetItem.entry.title }}</h2>
+        <button class="link-like" @click="closeSheet">Fermer</button>
+      </div>
+      <p class="muted">{{ stateLabel(sheetItem) }}</p>
+      <div v-if="confidenceLabel(sheetItem.work) || sheetItem.work?.stale || sheetItem.work?.nextEpisode?.confidence === 'confirmed'" class="badges">
+        <span v-if="confidenceLabel(sheetItem.work)" class="badge warn">{{ confidenceLabel(sheetItem.work) }}</span>
+        <span v-else-if="sheetItem.work?.nextEpisode?.confidence === 'confirmed'" class="badge ok">confirmé</span>
+        <span v-if="sheetItem.work?.stale" class="badge warn">source injoignable, infos peut-être anciennes</span>
+      </div>
+
+      <!-- rattrapage : taper le numéro du dernier épisode vu ; Échap ou « Annuler » referme -->
+      <form v-if="editingId === sheetItem.entry.id" class="edit" @submit.prevent="saveEdit(sheetItem)"
+        @keydown.esc.stop="editingId = null">
+        vu :
+        <template v-if="sheetItem.entry.type === 'tv'">
+          S <input v-model="editSeason" type="number" min="1" aria-label="Saison" />
+        </template>
+        ép. <input ref="editInput" v-model="editEpisode" type="number" min="0" aria-label="Épisode" />
+        <button type="submit">OK</button>
+        <button type="button" class="link-like" @click="editingId = null">Annuler</button>
+      </form>
+      <button v-else class="btn-ghost" @click="startEdit(sheetItem)">
+        Où j’en suis : {{ seenLabel(sheetItem) }} — changer
+      </button>
+
+      <template v-if="sheetItem.entry.progressEpisode > 0">
+        <button class="btn-ghost" @click="toggleSummary(sheetItem)">
+          {{ openSummaries.has(sheetItem.entry.id) ? 'Cacher le résumé' : 'Résumé' }} —
+          {{ episodeLabel(sheetItem.entry.type === 'tv' ? sheetItem.entry.progressSeason ?? 1 : null, sheetItem.entry.progressEpisode) }}
         </button>
-        <div v-if="openSummaries.has(item.entry.id)" class="summary">
-          <template v-if="summaries[item.entry.id]?.loading">Chargement…</template>
-          <template v-else-if="summaries[item.entry.id]?.error">{{ summaries[item.entry.id].error }}</template>
-          <template v-else-if="summaries[item.entry.id]?.data?.overview">
-            <strong v-if="summaries[item.entry.id].data.title">{{ summaries[item.entry.id].data.title }} — </strong>
-            {{ summaries[item.entry.id].data.overview }}
-            <em v-if="summaries[item.entry.id].data.language === 'en'">(en anglais)</em>
+        <div v-if="openSummaries.has(sheetItem.entry.id)" class="summary">
+          <template v-if="summaries[sheetItem.entry.id]?.loading">Chargement…</template>
+          <template v-else-if="summaries[sheetItem.entry.id]?.error">{{ summaries[sheetItem.entry.id].error }}</template>
+          <template v-else-if="summaries[sheetItem.entry.id]?.data?.overview">
+            <strong v-if="summaries[sheetItem.entry.id].data.title">{{ summaries[sheetItem.entry.id].data.title }} — </strong>
+            {{ summaries[sheetItem.entry.id].data.overview }}
+            <em v-if="summaries[sheetItem.entry.id].data.language === 'en'">(en anglais)</em>
           </template>
           <template v-else>Pas de résumé disponible.</template>
         </div>
-      </div>
+      </template>
 
-      <div class="buttons">
-        <button v-if="item.progress?.finished" class="next" @click="openRating(item)">
-          Terminé — noter
-        </button>
-        <button
-          v-else-if="canMarkNext(item)"
-          class="next"
-          :disabled="busyId === item.entry.id"
-          @click="markNext(item)"
-        >
-          ✓ {{ episodeLabel(item.progress.next.season, item.progress.next.number) }}
-        </button>
-        <button class="link-like" @click="ask(item.entry.id, () => removeEntry(item.entry))">
-          {{ confirmingId === item.entry.id ? 'Confirmer ?' : 'Retirer' }}
-        </button>
-      </div>
-    </li>
-  </ul>
+      <button v-if="sheetItem.progress?.finished" @click="openRating(sheetItem)">Terminé — noter</button>
+      <button
+        :class="['link-like', 'remove', { confirming: confirmingId === sheetItem.entry.id }]"
+        @click="ask(sheetItem.entry.id, () => removeEntry(sheetItem.entry))"
+      >
+        {{ confirmingId === sheetItem.entry.id ? 'Confirmer ?' : 'Retirer de mes listes' }}
+      </button>
+    </div>
+  </dialog>
 
   <FavoriteModal
     v-if="rating"
@@ -394,133 +470,291 @@ async function toggleSummary({ entry }) {
 }
 
 .head h1 {
-  margin-bottom: 0.15rem;
+  margin-bottom: 0.3rem;
 }
 
-.count {
+.count,
+.muted {
   margin: 0;
   color: var(--text-muted);
   font-size: 0.9rem;
 }
 
-.watching-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
+/* ---- L'épisode à voir maintenant : son affiche floutée et assombrie en fond ---- */
+.hero {
+  position: relative;
+  overflow: hidden;
+  margin: 0 -1rem 1.5rem;           /* bord à bord sur téléphone */
+  padding: 1.25rem 1rem 1rem;
+  background: var(--surface);
+  isolation: isolate;               /* le fond reste derrière le texte */
 }
 
-/* Une ligne par œuvre : affiche | infos | bouton suivant */
-.row {
+.hero-bg {
+  position: absolute;
+  inset: -40px;
+  z-index: -1;
+  width: calc(100% + 80px);
+  height: calc(100% + 80px);
+  object-fit: cover;
+  filter: blur(28px) brightness(0.45) saturate(1.3);
+}
+
+.hero-body {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-end;
+}
+
+.hero-poster {
+  width: 104px;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  flex: none;
+}
+
+.hero-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.kicker {
+  display: inline-block;
+  margin: 0 0 0.5rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* titre d'affiche : capitales étroites, sur 3 lignes au plus */
+.hero-title {
+  margin: 0 0 0.35rem;
+  font-size: 1.9rem;
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 0.95;
+  text-transform: uppercase;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.hero-line {
+  margin: 0;
+  color: #e2dcd2;
+  font-size: 0.92rem;
+}
+
+.hero-progress {
   display: flex;
   align-items: center;
-  gap: 0.8rem;
-  padding: 0.65rem;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+  font-size: 0.8rem;
+  color: #e2dcd2;
 }
 
+.hero-progress .progress {
+  flex: 1;
+  height: 6px;
+  background: rgba(244, 241, 236, 0.22);
+}
+
+.hero-actions {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.hero-next {
+  flex: 1;
+  min-height: 48px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 1rem;
+}
+
+.hero-next:hover {
+  background: #ffffff;
+}
+
+.hero-more {
+  min-height: 48px;
+  min-width: 96px;
+  border-color: rgba(244, 241, 236, 0.4);
+}
+
+@media (min-width: 820px) {
+  .hero {
+    margin: 0 0 2rem;
+    padding: 2rem;
+    border-radius: var(--radius-card);
+  }
+
+  .hero-poster {
+    width: 150px;
+  }
+
+  .hero-title {
+    font-size: 3rem;
+  }
+
+  .hero-actions {
+    max-width: 420px;
+  }
+}
+
+/* ---- Grille d'affiches ---- */
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+/* l'affiche est un bouton : elle ouvre le panneau */
 .poster {
-  width: 58px;
-  height: 84px;
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.poster:hover {
+  background: var(--surface);
+}
+
+.poster img {
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
-  border-radius: 8px;
-  flex-shrink: 0;                /* l'affiche garde sa taille quand le titre est long */
 }
 
 .no-poster {
-  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
 }
 
-.body {
-  flex: 1;
-  min-width: 0;                  /* autorise le titre à se couper avec « … » */
+/* nombre d'épisodes sortis à voir, posé sur l'affiche */
+.dispo {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  min-width: 1.5rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.8rem;
+  font-weight: 800;
 }
 
 .title {
-  font-size: 1rem;
+  margin: 0.2rem 0 0;
+  font-family: var(--font-body);
+  font-size: 0.85rem;
   font-weight: 650;
-  margin: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* ---- Mise en avant : même ligne, en plus grand, avec un liseré violet ---- */
-.spotlight {
-  padding: 0.9rem;
-  margin-bottom: 0.6rem;
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, var(--surface)), var(--surface) 70%);
-}
-
-.spotlight .poster {
-  width: 82px;
-  height: 118px;
-}
-
-.spotlight .title {
-  font-size: 1.2rem;
-  white-space: normal;           /* titre en entier sur 2 lignes au besoin */
-}
-
-.kicker {
-  margin: 0 0 0.2rem;
-  color: var(--accent-soft);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-/* Œuvre finie : liseré violet, elle attend sa note */
-.finished {
-  border-left: 3px solid var(--accent);
-}
-
-.line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.3rem 0.7rem;
-  margin: 0.2rem 0;
-  font-size: 0.88rem;
-}
-
-/* « vu : ép. 4 » et « ▸ Résumé » ont l'air de liens : on annule le style global des boutons */
-.seen,
-.summary-toggle {
-  background: none;
-  border: none;
-  min-height: 0;
-  padding: 0;
-  color: var(--text);
-  font-weight: normal;
-  font-size: inherit;
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
-}
-
-.summary-toggle {
-  color: var(--text-muted);
-  font-size: 0.82rem;
-}
-
 .state {
+  margin: 0;
   color: var(--text-muted);
+  font-size: 0.76rem;
+  line-height: 1.3;
 }
 
-/* « 3 dispo » : ce qui compte, en violet */
 .state.available {
-  color: var(--accent-soft);
-  font-weight: 600;
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.next {
+  margin-top: auto;               /* boutons alignés en bas d'une ligne d'affiches */
+  padding: 0.3em 0.4em;
+  font-size: 0.82rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* œuvre finie : liseré abricot autour de l'affiche, elle attend sa note */
+.finished .poster {
+  border-color: var(--accent);
+}
+
+/* ---- Panneau du bas ---- */
+.sheet {
+  width: 100%;
+  max-width: 100%;
+  margin: auto 0 0;               /* collé en bas de l'écran */
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--border-strong);
+  border-radius: 14px 14px 0 0;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.sheet::backdrop {
+  background: rgba(0, 0, 0, 0.65);
+}
+
+.sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.1rem 1rem calc(1.25rem + env(safe-area-inset-bottom));
+}
+
+.sheet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.sheet-head h2 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+@media (min-width: 820px) {
+  .sheet {
+    max-width: 480px;
+    margin: auto;
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+  }
 }
 
 .badges {
   display: flex;
   flex-wrap: wrap;
   gap: 0.3rem;
-  margin: 0.25rem 0;
 }
 
 .edit {
@@ -531,29 +765,21 @@ async function toggleSummary({ entry }) {
 }
 
 .edit input {
-  width: 4rem;
+  width: 4.5rem;
 }
 
 .summary {
-  margin-top: 0.4rem;
-  font-size: 0.88rem;
+  font-size: 0.9rem;
   color: var(--text-muted);
 }
 
-.buttons {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.3rem;
-  flex-shrink: 0;
+.remove {
+  align-self: flex-start;
+  min-height: 44px;
 }
 
-.next {
-  white-space: nowrap;
-}
-
-.buttons .link-like {
-  font-size: 0.8rem;
+.remove.confirming {
+  color: var(--error);
 }
 
 /* Bandeau de proposition de suite */

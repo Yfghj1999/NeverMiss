@@ -323,7 +323,7 @@ function frenchDateLabel(film) {
     <button type="button" class="link-like" @click="resetFilters">Réinitialiser les filtres</button>
   </p>
 
-  <ul class="media-grid">
+  <ul class="media-grid wide">
     <MediaCard
       v-for="film in shown"
       :key="keyOf(film)"

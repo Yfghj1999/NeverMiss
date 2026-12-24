@@ -46,7 +46,7 @@ defineProps({
   position: relative;            /* repère pour les badges du slot "badge" */
   aspect-ratio: 2 / 3;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: var(--surface);
   border: 1px solid var(--border);
 }
@@ -76,7 +76,8 @@ defineProps({
 }
 
 .title {
-  font-size: 0.92rem;
+  font-family: var(--font-body);
+  font-size: 0.88rem;
   font-weight: 650;
   margin: 0.55rem 0 0;
   white-space: nowrap;
@@ -98,7 +99,7 @@ defineProps({
   padding: 0 0.4rem;
   border-radius: 6px;
   background: var(--surface-2);
-  color: #c3c7d1;
+  color: #cfc9bf;
 }
 
 .actions {

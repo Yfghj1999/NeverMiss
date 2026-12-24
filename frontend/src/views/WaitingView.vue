@@ -7,6 +7,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { nextEpisodeLabel, confidenceLabel, frenchReleaseLabel } from '@/labels'
 import { useConfirmClick } from '@/confirmClick'
+import MediaCard from '@/components/MediaCard.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -72,86 +73,50 @@ async function removeEntry(entry) {
     Rien à suivre. Les suites annoncées arrivent ici.
   </p>
 
-  <ul class="waiting-list">
-    <li v-for="item in items" :key="item.entry.id" class="card row">
-      <!-- l'entrée peut ne pas avoir d'affiche (suite ajoutée depuis un bandeau) : celle de la fiche sinon -->
-      <img v-if="posterOf(item)" class="poster" :src="posterOf(item)" :alt="item.entry.title" />
-      <div v-else class="poster no-poster" />
-
-      <div class="body">
-        <h2 class="title">{{ item.entry.title }}</h2>
-        <p class="line">{{ stateLabel(item) }}</p>
-        <div v-if="confidenceLabel(item.work) || item.work?.stale" class="badges">
-          <span v-if="confidenceLabel(item.work)" class="badge warn">{{ confidenceLabel(item.work) }}</span>
-          <span v-if="item.work?.stale" class="badge warn">source injoignable, infos peut-être anciennes</span>
-        </div>
+  <ul class="media-grid">
+    <!-- l'entrée peut ne pas avoir d'affiche (suite ajoutée depuis un bandeau) : celle de la fiche sinon -->
+    <MediaCard
+      v-for="item in items"
+      :key="item.entry.id"
+      :title="item.entry.title"
+      :poster="posterOf(item)"
+      :type="item.entry.type"
+    >
+      <p class="line">{{ stateLabel(item) }}</p>
+      <div v-if="confidenceLabel(item.work) || item.work?.stale" class="badges">
+        <span v-if="confidenceLabel(item.work)" class="badge warn">{{ confidenceLabel(item.work) }}</span>
+        <span v-if="item.work?.stale" class="badge warn">source injoignable</span>
       </div>
-
-      <button class="link-like" @click="ask(item.entry.id, () => removeEntry(item.entry))">
-        {{ confirmingId === item.entry.id ? 'Confirmer ?' : 'Retirer' }}
-      </button>
-    </li>
+      <template #actions>
+        <button
+          :class="['btn-ghost', 'remove-button', { confirming: confirmingId === item.entry.id }]"
+          @click="ask(item.entry.id, () => removeEntry(item.entry))"
+        >
+          {{ confirmingId === item.entry.id ? 'Confirmer ?' : 'Retirer' }}
+        </button>
+      </template>
+    </MediaCard>
   </ul>
 </template>
 
 <style scoped>
-/* Même présentation en lignes que la page En cours */
-.waiting-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-
-.row {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  padding: 0.65rem;
-}
-
-.poster {
-  width: 58px;
-  height: 84px;
-  object-fit: cover;
-  border-radius: 8px;
-  flex-shrink: 0;
-}
-
-.no-poster {
-  background: var(--surface-2);
-}
-
-.body {
-  flex: 1;
-  min-width: 0;
-}
-
-.title {
-  font-size: 1rem;
-  font-weight: 650;
-  margin: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
+/* Date de sortie (ou « pas encore datée ») sous l'affiche : l'info qui compte ici */
 .line {
-  margin: 0.2rem 0;
-  font-size: 0.88rem;
-  color: var(--text-muted);
+  margin: 0 0 0.5rem;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--accent);
 }
 
 .badges {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3rem;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
 }
 
-.row > .link-like {
-  flex-shrink: 0;
-  font-size: 0.8rem;
+.remove-button.confirming {
+  border-color: var(--error);
+  color: var(--error);
 }
 </style>
