@@ -455,8 +455,9 @@ paths:
       description: |
         Mes entrées `waiting` pas encore sorties, triées par date du prochain épisode (les non
         datées à la fin). **Modifie la base** : une entrée qui a démarré (des épisodes sortis à
-        voir) passe en `watching`, avec sa progression, et n'apparaît plus ici. Un film ne
-        change jamais de liste tout seul.
+        voir) passe en `watching`, avec sa progression, et n'apparaît plus ici. Un film passe
+        en `wishlist` (À voir) le jour de sa sortie au cinéma en France ; sa fiche (`work`) donne
+        `frReleaseDate`.
       security:
         - bearerAuth: []
       responses:
@@ -886,7 +887,19 @@ components:
           example: 8.9
         upcoming:
           type: boolean
-          description: Anime (AniList) seulement — pas encore sorti (`NOT_YET_RELEASED`), même si la date est passée ou réduite à l'année
+          description: |
+            Anime (AniList) : pas encore sorti (`NOT_YET_RELEASED`), même si la date est passée ou réduite à l'année.
+            Film (TMDB) : pas encore sorti au cinéma en France — date française future ; sans date française,
+            sorti ailleurs il y a moins de 2 ans. Absent si TMDB n'a pas répondu.
+        frReleaseDate:
+          type: [string, 'null']
+          description: |
+            Film seulement — sortie au cinéma en France (`AAAA-MM-JJ`, la plus ancienne des sorties FR
+            de type 2 ou 3 chez TMDB), `null` s'il n'y en a pas, absent si TMDB n'a pas répondu
+          example: '2027-03-24'
+        format:
+          type: [string, 'null']
+          description: Anime (AniList) seulement — TV, MOVIE, OVA… (`null` si pas encore connu)
         poster:
           type: [string, 'null']
           format: uri
@@ -1080,8 +1093,8 @@ components:
 
     EntryStatus:
       type: string
-      enum: [watching, waiting, watched]
-      description: '`watching` = En cours · `waiting` = À suivre · `watched` = Déjà vu'
+      enum: [watching, waiting, watched, wishlist]
+      description: '`watching` = En cours · `waiting` = À suivre · `watched` = Déjà vu · `wishlist` = À voir (sorti, à voir un jour)'
 
     Entry:
       type: object

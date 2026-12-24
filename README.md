@@ -1,7 +1,7 @@
 # NeverMiss
 
 Application web pour rechercher des films et des séries, consulter leurs fiches
-et les suivre dans des listes personnelles : En cours, À suivre, Déjà vu (avec note et commentaire).
+et les suivre dans des listes personnelles : En cours, À suivre, À voir, Déjà vu (avec note et commentaire).
 
 - **Compte de démo** : `alice@example.org` / `Passw0rd!` (créé par le script de seed)
 
@@ -20,6 +20,10 @@ et les suivre dans des listes personnelles : En cours, À suivre, Déjà vu (ave
 - Onglet « À suivre » (`GET /me/waiting`) : ce qui n'est pas encore sorti ; dès que la diffusion
   commence, l'œuvre passe d'elle-même dans En cours. Une œuvre terminée et entièrement vue propose
   « Terminé — noter » (→ Déjà vu), puis ses suites connues (→ À suivre)
+- Films : « À suivre » sur un film pas encore sorti au cinéma en France (date française TMDB) ;
+  alertes quand la date est fixée, à J-7 et le jour J ; ce jour-là, le film passe dans À voir
+- Onglet « À voir » (la wishlist, statut `wishlist`) : ce qui est sorti et que je veux voir un jour ;
+  « Vu — noter » pour un film (→ Déjà vu), « Je commence » pour une série ou un anime (→ En cours)
 - Rattrapage à l'ajout : après un ajout à Déjà vu, l'app signale ce qui est déjà sorti après
   (suite d'anime, dernière saison d'une série : champ `catchUp` de `GET /media/:source/:id`),
   avec « Je regarde » en un clic
@@ -71,7 +75,7 @@ backend/
   tests/              tests du backend (Vitest + Supertest)
   openapi.yaml        documentation de l'API
 frontend/
-  src/views/          pages (accueil, connexion, recherche, En cours, À suivre, Déjà vu)
+  src/views/          pages (accueil, connexion, recherche, En cours, À suivre, À voir, Déjà vu, réglages)
   src/components/     MediaCard, FavoriteModal
   src/stores/auth.js  session et renouvellement des tokens
 ```
