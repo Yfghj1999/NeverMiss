@@ -223,28 +223,31 @@ export async function saveCachedWork(source, sourceId, data) {
 //region Vérification de nuit
 
 /**
- * Œuvres suivies par au moins un utilisateur (toutes listes), sans doublon et sans les films
+ * Œuvres à vérifier la nuit, sans doublon : séries et anime des listes sauf À voir, films À suivre
+ * seulement (ce qui est dans À voir est déjà sorti : rien à surveiller). Un film est rangé sous 'tmdb-movie'
+ * (même règle que workSource dans works.service.js) : TMDB numérote films et séries séparément.
  * @returns {Promise<{source: string, sourceId: number, type: string}[]>}
  */
 export async function getFollowedWorks() {
-    return prisma.entry.findMany({
-        where: { type: { not: 'movie' } },
-        distinct: ['source', 'sourceId'],
+    const rows = await prisma.entry.findMany({
+        where: { OR: [{ type: { not: 'movie' }, status: { not: 'wishlist' } }, { type: 'movie', status: 'waiting' }] },
+        distinct: ['source', 'sourceId', 'type'],
         select: { source: true, sourceId: true, type: true },
     });
+    return rows.map((row) => (row.type === 'movie' ? { ...row, source: 'tmdb-movie' } : row));
 }
 
 /**
- * Toutes les entrées de tous les utilisateurs, sans les films
+ * Toutes les entrées de tous les utilisateurs
  * @returns {Promise<*[]>}
  */
 export async function getAllEntries() {
-    return prisma.entry.findMany({ where: { type: { not: 'movie' } } });
+    return prisma.entry.findMany();
 }
 
 /**
  * Utilisateurs qui ont au moins une entrée dans une liste
- * @param status 'watching' | 'waiting' | 'watched'
+ * @param status 'watching' | 'waiting' | 'watched' | 'wishlist'
  * @returns {Promise<number[]>}
  */
 export async function getUserIdsWithEntries(status) {

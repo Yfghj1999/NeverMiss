@@ -146,6 +146,23 @@ describe('detectEvents', () => {
     expect(events.every((e) => e.action === null)).toBe(true)
   })
 
+  it('film À suivre : alertes sur sa fiche à part (tmdb-movie), pas sur la série de même numéro', () => {
+    const movie = entry({ id: 1, source: 'tmdb', sourceId: 7, type: 'movie', status: 'waiting' })
+    const events = detect({
+      entries: [movie, entry({ id: 2, source: 'tmdb', sourceId: 7, type: 'tv', status: 'waiting' })],
+      works: [
+        datedWork('tmdb-movie', 7, '2026-12-23T00:00:00.000Z'),
+        { ...datedWork('tmdb', 7, '2027-05-01T00:00:00.000Z') },
+      ],
+      snapshots: new Map([['tmdb-movie:7', { seasons: [], nextAirsAt: null }]]),
+    })
+
+    expect(events.map((e) => [e.type, e.source, e.sourceId, e.ref])).toEqual([
+      ['date_set', 'tmdb-movie', 7, '2026-12-23'],
+      ['today', 'tmdb-movie', 7, '2026-12-23'],
+    ])
+  })
+
   it('œuvre absente de works (en panne) : aucun événement', () => {
     const events = detect({
       entries: [tvEntry, entry()],

@@ -41,6 +41,25 @@ describe('Base de la vérification de nuit', () => {
     expect(await getFollowedWorks()).toEqual([{ source: 'anilist', sourceId: 195516, type: 'anime' }])
   })
 
+  it('getFollowedWorks : film À suivre seulement, rien d’À voir, film rangé à part de la série de même numéro', async () => {
+    const alice = await createUser('a@example.org', 'Passw0rd!')
+    const bob = await createUser('b@example.org', 'Passw0rd!')
+    const movie = (overrides) => entry({ source: 'tmdb', sourceId: 7, type: 'movie', title: 'Film', ...overrides })
+    await createEntry(alice, movie({ status: 'waiting' }))
+    await createEntry(bob, movie({ status: 'waiting' }))
+    await createEntry(alice, movie({ sourceId: 8, status: 'wishlist' }))
+    await createEntry(alice, movie({ sourceId: 9, status: 'watched' }))
+    await createEntry(alice, entry({ source: 'tmdb', sourceId: 7, type: 'tv', title: 'Série', status: 'watching' }))
+    await createEntry(alice, entry({ source: 'tmdb', sourceId: 5, type: 'tv', title: 'À voir un jour', status: 'wishlist' }))
+
+    const followed = await getFollowedWorks()
+    expect(followed).toHaveLength(2)
+    expect(followed).toEqual(expect.arrayContaining([
+      { source: 'tmdb-movie', sourceId: 7, type: 'movie' },
+      { source: 'tmdb', sourceId: 7, type: 'tv' },
+    ]))
+  })
+
   it('saveSnapshot puis getSnapshots', async () => {
     await saveSnapshot('tmdb', 136315, { seasons: [1, 2], nextAirsAt: null })
 

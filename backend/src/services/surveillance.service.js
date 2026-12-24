@@ -1,6 +1,6 @@
 import * as db from '../../database/database.js';
 import { getAnimeBatch, BATCH_SIZE } from './anilist.service.js';
-import { refreshWork } from './works.service.js';
+import { refreshWork, workSource } from './works.service.js';
 import { parisDay } from './parisDay.js';
 
 // Vérification de nuit : ce qui a changé depuis la veille, pour chaque utilisateur.
@@ -94,7 +94,7 @@ function dateEvents(entry, work, snapshot, now) {
     if (!airsAt) return [];
     const day = parisDay(airsAt);
     const event = (type) => ({
-        userId: entry.userId, type, source: entry.source, sourceId: entry.sourceId, ref: day,
+        userId: entry.userId, type, source: workSource(entry), sourceId: entry.sourceId, ref: day,
         data: {
             title: work.title, airsAt, confidence: work.nextEpisode.confidence,
             season: work.nextEpisode.value.season ?? null, number: work.nextEpisode.value.number ?? null,
@@ -122,7 +122,7 @@ function dateEvents(entry, work, snapshot, now) {
 export function detectEvents({ entries, works, snapshots, now }) {
     const listed = new Set(entries.map((e) => `${e.userId}:${e.source}:${e.type}:${e.sourceId}`));
     return entries.flatMap((entry) => {
-        const key = workKey(entry.source, entry.sourceId);
+        const key = workKey(workSource(entry), entry.sourceId);
         const work = works.get(key);
         if (!work) return [];
         const snapshot = snapshots.get(key);
@@ -190,10 +190,11 @@ export async function refreshAll(works, { wait }) {
         }
     }
 
-    const seriesIds = works.filter((w) => w.source === 'tmdb').map((w) => w.sourceId);
-    for (const [index, id] of seriesIds.entries()) {
+    // Séries puis films TMDB (un seul appel par film, même pause par prudence)
+    const tmdbWorks = works.filter((w) => w.source === 'tmdb' || w.source === 'tmdb-movie');
+    for (const [index, { source, sourceId }] of tmdbWorks.entries()) {
         if (index > 0) await wait(SERIES_PAUSE);
-        keep('tmdb', id, await refreshWork('tmdb', id));
+        keep(source, sourceId, await refreshWork(source, sourceId));
     }
     return { works: refreshed, failed };
 }

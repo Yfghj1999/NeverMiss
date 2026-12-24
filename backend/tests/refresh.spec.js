@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getAnimeBatch } from '../src/services/anilist.service.js'
 import { getWork, refreshWork } from '../src/services/works.service.js'
+import { refreshAll } from '../src/services/surveillance.service.js'
 import { saveCachedWork } from '../database/database.js'
 import { testDatabase } from '../database/test-client.js'
 
@@ -77,5 +78,18 @@ describe('Rafraîchissement de la nuit', () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('réseau') }))
 
     expect(await refreshWork('tmdb', 136315)).toEqual({ success: false, reason: 'upstream', msg: expect.any(String) })
+  })
+
+  it('refreshAll : un film suivi est rafraîchi comme film, pas comme série', async () => {
+    const fetchMock = vi.fn(async (url) => {
+      if (url.includes('/movie/7')) return reply({ id: 7, title: 'Film', release_dates: { results: [] } })
+      throw new Error(`URL non simulée : ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const { works, failed } = await refreshAll([{ source: 'tmdb-movie', sourceId: 7, type: 'movie' }], { wait: async () => {} })
+
+    expect(failed).toBe(0)
+    expect(works.get('tmdb-movie:7')).toMatchObject({ source: 'tmdb-movie', title: 'Film' })
   })
 })
