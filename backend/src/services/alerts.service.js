@@ -46,6 +46,11 @@ export function alertLine(event, now, titles = new Map()) {
     const { day, past } = whenLabel(data.airsAt, source, now);
     const verb = past ? 'est sorti' : 'sort';
     const doubt = CONFIDENCE[data.confidence] ?? '';
+    if (source === 'tmdb-movie') {
+        // un film : sa sortie au cinéma en France (la seule qui compte, choix d'Edouard)
+        if (type === 'date_set') return `${data.title} — sortie au cinéma en France fixée : ${day}`;
+        return `${data.title} — ${past ? 'sorti au cinéma en France' : 'au cinéma en France'} ${day}`;
+    }
     // « ép. 7 » / « S2 ép. 1 » : seulement si la nuit l'a noté (les événements d'avant le 23/12 ne l'ont pas)
     const episode = data.number ? `${data.season ? `S${data.season} ` : ''}ép. ${data.number} ` : '';
     if (type === 'date_set') return `${data.title} — date fixée : ${episode}${verb} ${day}${doubt}`;

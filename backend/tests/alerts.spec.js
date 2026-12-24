@@ -173,6 +173,14 @@ describe("Lignes du mail d'alertes", () => {
     expect(alertLine(event('soon', '2026-12-30', { season: 2, number: 1 }, 'tmdb'), now)).toContain('Frieren — S2 ép. 1 sort le')
   })
 
+  it('a film speaks of its French cinema release', () => {
+    const film = (type, airsAt) => event(type, airsAt, { title: 'Les Carnets', confidence: 'normal', season: null, number: null }, 'tmdb-movie')
+    expect(alertLine(film('today', '2026-12-24T00:00:00.000Z'), now)).toBe("Les Carnets — au cinéma en France aujourd'hui")
+    expect(alertLine(film('soon', '2026-12-30T00:00:00.000Z'), now)).toMatch(/^Les Carnets — au cinéma en France le mercredi 30 déc\.$/)
+    expect(alertLine(film('date_set', '2027-02-18T00:00:00.000Z'), now)).toMatch(/^Les Carnets — sortie au cinéma en France fixée : le jeudi 18 févr\.$/)
+    expect(alertLine(film('today', '2026-12-23T00:00:00.000Z'), now)).toBe('Les Carnets — sorti au cinéma en France hier')
+  })
+
   it('an unconfirmed date says so', () => {
     expect(alertLine(event('soon', '2026-12-28T15:00:00Z', { confidence: 'unconfirmed' }), now)).toContain('(date à confirmer)')
   })
