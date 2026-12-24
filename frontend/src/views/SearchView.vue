@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import FavoriteModal from '@/components/FavoriteModal.vue'
 import MediaCard from '@/components/MediaCard.vue'
 import { DEFAULT_FILTERS, isUpcoming, applyFilters, isDefault } from '@/searchFilters'
+import { frenchReleaseLabel } from '@/labels'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -217,24 +218,36 @@ async function watchNotice(notice) {
   }
 }
 
-// Série ou anime pas encore sorti (date future ou inconnue) → À suivre, sinon → En cours
-// (même règle que le filtre « À venir » : elle vit dans searchFilters.js)
+// Pas encore sorti (date future ou inconnue ; un film : pas encore au cinéma en France) → À suivre,
+// sinon → En cours (même règle que le filtre « À venir » : elle vit dans searchFilters.js)
 function followStatus(film) {
   return isUpcoming(film) ? 'waiting' : 'watching'
 }
 
-// « Je regarde » / « À suivre » : en un clic, à l'ép. 0 ; on rattrape ensuite depuis l'onglet En cours
-async function addFollow(film) {
+// Boutons d'une carte : À suivre si pas encore sorti ; sinon Je regarde (pas pour un film :
+// il ne se regarde pas épisode par épisode) et À voir (la wishlist)
+const canFollow = (film) => followStatus(film) === 'waiting' || film.type !== 'movie'
+const canWish = (film) => followStatus(film) === 'watching'
+
+// « Je regarde » / « À suivre » / « À voir » : en un clic, à l'ép. 0 ; on rattrape ensuite depuis En cours
+async function addFollow(film, status = followStatus(film)) {
   error.value = ''
   try {
     await postEntry(film, {
-      status: followStatus(film),
+      status,
       progressEpisode: 0,
       ...(film.type === 'tv' && { progressSeason: 1 }),
     })
   } catch (e) {
     error.value = e.message
   }
+}
+
+// « En France le jeudi 18 févr. 2027 » / « En France : pas encore de date » ; '' si sorti ou inconnu
+function frenchDateLabel(film) {
+  if (film.type !== 'movie' || film.frReleaseDate === undefined || !isUpcoming(film)) return ''
+  const label = frenchReleaseLabel(film)
+  return label[0].toUpperCase() + label.slice(1)
 }
 
 </script>
@@ -323,19 +336,31 @@ async function addFollow(film) {
         <span v-if="film.rating" class="rating">★ {{ film.rating.toFixed(1) }}</span>
       </template>
 
+      <p v-if="frenchDateLabel(film)" class="fr-date">{{ frenchDateLabel(film) }}</p>
+
       <template #actions>
         <template v-if="auth.isLoggedIn">
           <span v-if="isFavorite(film) && !justAdded.has(keyOf(film))" class="in-lists">Dans mes listes</span>
           <template v-else>
-            <!-- séries et anime : En cours s'ils sont sortis, À suivre sinon -->
+            <!-- pas encore sorti : À suivre ; sorti : Je regarde (séries, anime) et À voir -->
             <button
-              v-if="film.type !== 'movie'"
+              v-if="canFollow(film)"
               class="fav-button"
               :class="{ 'just-added': isJustAdded(film, followStatus(film)) }"
               :disabled="isFavorite(film)"
               @click="addFollow(film)"
             >
               {{ isJustAdded(film, followStatus(film)) ? '✓ Ajouté !' : followStatus(film) === 'waiting' ? 'À suivre' : 'Je regarde' }}
+            </button>
+            <button
+              v-if="canWish(film)"
+              class="fav-button btn-ghost"
+              :class="{ 'just-added': isJustAdded(film, 'wishlist') }"
+              :disabled="isFavorite(film)"
+              title="À voir un jour"
+              @click="addFollow(film, 'wishlist')"
+            >
+              {{ isJustAdded(film, 'wishlist') ? '✓ Ajouté !' : 'À voir' }}
             </button>
             <button
               class="fav-button btn-ghost"
@@ -457,6 +482,13 @@ async function addFollow(film) {
   align-items: center;
   gap: 0.6rem;
   margin: 0.4rem 0;
+}
+
+/* Film pas encore sorti chez nous : sa date française (la date affichée en haut est la 1re sortie mondiale) */
+.fr-date {
+  margin: 0.15rem 0 0;
+  font-size: 0.78rem;
+  color: var(--accent-soft);
 }
 
 /* ---- Boutons d'ajout (taille et position gérées par .actions dans MediaCard) ---- */

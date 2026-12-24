@@ -1,29 +1,22 @@
 <script setup>
-import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
-const router = useRouter()
-
-async function logout() {
-  await auth.signOut()
-  router.push('/')
-}
 </script>
 
 <template>
   <header class="topbar">
     <RouterLink to="/" class="logo" aria-label="NeverMiss, accueil">never<b>miss</b></RouterLink>
     <nav class="tabs">
-      <!-- onglets dans l'ordre de la spec : En cours, À suivre, Déjà vu -->
+      <!-- onglets : En cours, À suivre, À voir, Déjà vu ; la déconnexion est dans Réglages -->
       <template v-if="auth.isLoggedIn">
         <RouterLink to="/en-cours" class="tab">En cours</RouterLink>
         <RouterLink to="/a-suivre" class="tab">À suivre</RouterLink>
+        <RouterLink to="/a-voir" class="tab">À voir</RouterLink>
         <RouterLink to="/deja-vu" class="tab">Déjà vu</RouterLink>
       </template>
       <RouterLink to="/search" class="tab" aria-label="Recherche">⌕<span class="tab-label">Recherche</span></RouterLink>
       <RouterLink v-if="auth.isLoggedIn" to="/reglages" class="tab" aria-label="Réglages" title="Réglages">⚙<span class="tab-label">Réglages</span></RouterLink>
-      <button v-if="auth.isLoggedIn" class="link-like logout" aria-label="Déconnexion" title="Déconnexion" @click="logout">⎋<span class="tab-label">Déconnexion</span></button>
       <RouterLink v-else to="/auth" class="tab">Connexion</RouterLink>
     </nav>
   </header>
@@ -103,12 +96,6 @@ async function logout() {
   margin-left: 0.35em;
 }
 
-.logout {
-  flex: none;
-  font-size: 0.9rem;
-  text-decoration: none;
-}
-
 /* Petits téléphones : onglets plus serrés pour tenir sur une ligne */
 @media (max-width: 420px) {
   .tabs {
@@ -116,12 +103,12 @@ async function logout() {
   }
 
   .tab {
-    padding: 0.4rem 0.45rem;
+    padding: 0.4rem 0.36rem;
     font-size: 0.85rem;
   }
 }
 
-/* Très petits téléphones (≤ 380 px) : avec l'onglet ⚙, il faut gagner encore quelques pixels */
+/* Très petits téléphones (≤ 380 px) : avec l'onglet ⚙ et À voir, il faut gagner encore quelques pixels */
 @media (max-width: 380px) {
   .topbar {
     padding: 0.6rem 0.5rem;

@@ -1,10 +1,11 @@
 <script setup>
 // Page « À suivre » : ce que j'attends, pas encore sorti. Dès que la diffusion commence, le back
-// fait passer l'œuvre dans En cours (GET /api/me/waiting) : elle disparaît d'ici d'elle-même.
+// fait passer l'œuvre dans En cours (un film : dans À voir, le jour de sa sortie au cinéma en France)
+// (GET /api/me/waiting) : elle disparaît d'ici d'elle-même.
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { nextEpisodeLabel, confidenceLabel } from '@/labels'
+import { nextEpisodeLabel, confidenceLabel, frenchReleaseLabel } from '@/labels'
 import { useConfirmClick } from '@/confirmClick'
 
 const auth = useAuthStore()
@@ -41,8 +42,8 @@ const posterOf = ({ entry, work }) => entry.poster ?? work?.poster ?? null
 
 // « ép. 1 · jeudi 11 déc. 15:00 », sinon « pas encore datée »
 function stateLabel({ entry, work }) {
-  if (entry.type === 'movie') return ''
   if (!work) return 'infos indisponibles'
+  if (entry.type === 'movie') return frenchReleaseLabel(work)
   return nextEpisodeLabel(entry, work) || 'pas encore datée'
 }
 

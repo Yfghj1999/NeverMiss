@@ -22,6 +22,13 @@ export function nextEpisodeLabel(entry, work) {
   return `${episodeLabel(next.season, next.number)} · ${when}`
 }
 
+// Film À suivre : « au cinéma en France le jeudi 18 févr. » ; la date TMDB n'a pas d'heure
+export function frenchReleaseLabel(work) {
+  if (!work?.frReleaseDate) return 'En France : pas encore de date'
+  const date = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+  return `au cinéma en France le ${date.format(new Date(work.frReleaseDate))}`
+}
+
 // Indice de confiance du prochain épisode (spec §5) : affiché seulement s'il y a un doute
 const CONFIDENCE_LABELS = {
   unconfirmed: 'à confirmer',

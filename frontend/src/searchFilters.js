@@ -11,8 +11,10 @@ export const DEFAULT_FILTERS = {
   yearTo: '',
 }
 
-// Pas encore sorti : AniList le dit (upcoming), ou la date est dans le futur, ou inconnue
+// Pas encore sorti : AniList le dit (upcoming), ou la date est dans le futur, ou inconnue.
+// Un film : le back dit s'il est à venir AU CINÉMA EN FRANCE (upcoming absent si TMDB n'a pas répondu)
 export function isUpcoming(result, today = new Date()) {
+  if (result.type === 'movie' && result.upcoming !== undefined) return result.upcoming
   if (result.upcoming) return true
   const day = today.toISOString().slice(0, 10)
   return !result.releaseDate || result.releaseDate > day

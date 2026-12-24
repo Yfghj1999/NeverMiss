@@ -103,6 +103,7 @@ defineProps({
 
 .actions {
   display: flex;                 /* 1 bouton = toute la largeur, 2 = moitié chacun */
+  flex-wrap: wrap;               /* 3 boutons : le premier seul sur sa ligne (voir plus bas) */
   gap: 0.4rem;
   margin-top: auto;              /* toujours en bas de la carte */
 }
@@ -117,6 +118,11 @@ defineProps({
   white-space: nowrap;           /* interdit le retour à la ligne : hauteur toujours fixe */
   overflow: hidden;              /* filet de sécurité : si le texte ne tient vraiment pas… */
   text-overflow: ellipsis;       /* …il se termine par « … » au lieu de déborder */
+}
+
+/* 3 boutons (série sortie : Je regarde, À voir, Déjà vu) : le principal prend toute la ligne */
+.actions :slotted(button:first-child:nth-last-child(3)) {
+  flex-basis: 100%;
 }
 
 /* Très petits téléphones (≤ 380 px) : demi-carte plus étroite, texte un cran plus petit */

@@ -34,6 +34,12 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/a-voir',
+      name: 'wishlist',
+      component: () => import('../views/WishlistView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/deja-vu',
       name: 'watched',
       component: () => import('../views/WatchedView.vue'),

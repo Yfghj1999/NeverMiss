@@ -1,5 +1,6 @@
 <script setup>
-// Page « Réglages » : quels mails je reçois. Chaque interrupteur s'enregistre au clic.
+// Page « Réglages » : quels mails je reçois (chaque interrupteur s'enregistre au clic), et la
+// déconnexion (sortie de la barre du haut : la place y manquait sur téléphone).
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -15,6 +16,11 @@ const OPTIONS = [
   { key: 'alertsEnabled', title: 'Alertes', text: 'Un mail le matin quand il se passe quelque chose : suite annoncée, date fixée, sortie dans la semaine ou le jour même.' },
   { key: 'recapEnabled', title: 'Récap du lundi', text: 'Chaque lundi à 8 h : les épisodes de ta semaine, le résumé du dernier vu, les nouveautés.' },
 ]
+
+async function logout() {
+  await auth.signOut()
+  router.push('/')
+}
 
 function sessionExpired() {
   auth.logout()
@@ -92,9 +98,17 @@ async function toggle(key) {
       </div>
     </li>
   </ul>
+
+  <h2 class="account-title">Compte</h2>
+  <button type="button" class="btn-ghost" @click="logout">Se déconnecter</button>
 </template>
 
 <style scoped>
+.account-title {
+  margin: 2rem 0 0.75rem;
+  font-size: 1.05rem;
+}
+
 .intro {
   margin: -0.5rem 0 1.25rem;
   color: var(--text-muted);
